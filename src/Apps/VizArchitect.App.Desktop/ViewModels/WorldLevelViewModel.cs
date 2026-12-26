@@ -1,4 +1,3 @@
-using System.Globalization;
 using CommunityToolkit.Mvvm.Input;
 using VizArchitect.App.Desktop.Dialogs;
 using VizArchitect.App.Desktop.Text;
@@ -9,11 +8,14 @@ namespace VizArchitect.App.Desktop.ViewModels;
 
 /// <summary>
 /// The world view, the top level of the map: a box for the open system, a gray box per external
-/// system it talks to, and a line per link between them. Only the open system's box can be opened.
+/// system it talks to, the regions they're placed in, and a line per link between them. Only the
+/// open system's box can be opened.
 /// </summary>
 public partial class WorldLevelViewModel : MapLevelViewModel
 {
   private readonly Action showSystemLevel;
+  private readonly Func<CodeShowOptions> showOptions;
+  private readonly NodeMenus nodeMenus;
   private readonly IReadOnlyList<MapMenuItemViewModel> openSystemMenuItems;
   private readonly IReadOnlyList<MapMenuItemViewModel> externalSystemMenuItems;
   private IReadOnlyList<MapMenuItemViewModel> boxMenuItems = Array.Empty<MapMenuItemViewModel>();
@@ -25,10 +27,19 @@ public partial class WorldLevelViewModel : MapLevelViewModel
   /// <param name="dialogs">Asks the user things.</param>
   /// <param name="showSystemLevel">Shows the open system's own level.</param>
   /// <param name="activity">Runs the level's slow work, with the map busy meanwhile.</param>
-  public WorldLevelViewModel(IOpenSystem openSystem, IDialogService dialogs, Action showSystemLevel, MapActivity activity)
+  /// <param name="showOptions">What the View menu says to show: regions; null for what it starts with.</param>
+  public WorldLevelViewModel(
+    IOpenSystem openSystem,
+    IDialogService dialogs,
+    Action showSystemLevel,
+    MapActivity activity,
+    Func<CodeShowOptions>? showOptions = null)
     : base(openSystem, dialogs, activity)
   {
     this.showSystemLevel = showSystemLevel;
+    this.showOptions = showOptions ?? (() => CodeShowOptions.Default);
+
+    nodeMenus = new NodeMenus(openSystem, dialogs, activity, SelectedExternalSystem, SelectedExternalSystem, CanEdit, CanRemoveNow);
 
     LevelMapMenuItems = new[]
     {
@@ -43,15 +54,12 @@ public partial class WorldLevelViewModel : MapLevelViewModel
       ShowConnectionsToMenuItem(),
       ShowConnectionsFromMenuItem(),
     };
-    externalSystemMenuItems = new[]
-    {
-      new MapMenuItemViewModel(MapText.EditExternalSystem, EditExternalSystemCommand),
-      new MapMenuItemViewModel(MapText.RenameExternalSystem, RenameExternalSystemCommand),
-      HideMenuItem(),
-      ShowConnectionsToMenuItem(),
-      ShowConnectionsFromMenuItem(),
-      new MapMenuItemViewModel(MapText.RemoveExternalSystem, RemoveExternalSystemCommand),
-    };
+    externalSystemMenuItems = nodeMenus.ExternalSystemEditItems()
+      .Append(HideMenuItem())
+      .Append(ShowConnectionsToMenuItem())
+      .Append(ShowConnectionsFromMenuItem())
+      .Append(nodeMenus.ExternalSystemRemoveItem())
+      .ToList();
     LevelLineMenuItems = new[]
     {
       new MapMenuItemViewModel(MapText.RemoveIntegration, RemoveIntegrationCommand),
@@ -59,6 +67,15 @@ public partial class WorldLevelViewModel : MapLevelViewModel
 
     RequestReload();
   }
+
+  /// <summary>Edits the selected external system in a dialog.</summary>
+  public IAsyncRelayCommand EditExternalSystemCommand => nodeMenus.EditExternalSystemCommand;
+
+  /// <summary>Renames the selected external system in a dialog.</summary>
+  public IAsyncRelayCommand RenameExternalSystemCommand => nodeMenus.RenameExternalSystemCommand;
+
+  /// <summary>Removes the selected external system, after asking.</summary>
+  public IAsyncRelayCommand RemoveExternalSystemCommand => nodeMenus.RemoveExternalSystemCommand;
 
   /// <inheritdoc />
   protected override IReadOnlyList<MapMenuItemViewModel> LevelMapMenuItems { get; }
@@ -107,6 +124,18 @@ public partial class WorldLevelViewModel : MapLevelViewModel
   }
 
   /// <inheritdoc />
+  protected override CodeBoxRef? RegionItemOf(MapBoxViewModel box)
+  {
+    if (box.Id is not ItemId id)
+    {
+      return base.RegionItemOf(box);
+    }
+
+    CodeOwnerRef owner = box.Ownership == BoxOwnership.External ? CodeOwnerRef.ForExternalSystem(id) : CodeOwnerRef.ForSystem(id);
+    return CodeBoxRef.ForOwner(owner);
+  }
+
+  /// <inheritdoc />
   protected override async Task<LinkEndRef?> AddItemForLink()
   {
     ExternalSystemDialogViewModel dialog = ExternalSystemDialogViewModel.ForAdd(OpenSystem);
@@ -123,6 +152,11 @@ public partial class WorldLevelViewModel : MapLevelViewModel
   /// <inheritdoc />
   protected override PlanItemRef? PlanItemOf(MapBoxViewModel box)
   {
+    if (box.Node is CodeBoxRef region)
+    {
+      return PlanItemRefs.OfCodeBox(region, null);
+    }
+
     if (box.Id == OpenSystem.Current.Id)
     {
       return PlanItemRef.ForSystem(box.Id!);
@@ -166,9 +200,40 @@ public partial class WorldLevelViewModel : MapLevelViewModel
       boxes.Add(box);
     }
 
-    ReplaceBoxes(boxes);
-    ReplaceLines(LinesBetweenSystems());
+    CodeMapDto regionMap = RegionMap();
+    IReadOnlyList<MapBoxViewModel> shownBoxes = PlacedInRegions(regionMap, idChanges, boxes, KeyOfBox);
+    HashSet<string> shownKeys = shownBoxes.SelectMany(box => box.WithDescendants()).Select(box => box.Key).ToHashSet();
+    IEnumerable<MapLineViewModel> systemLines = LinesBetweenSystems().Where(line => shownKeys.Contains(line.SourceKey) && shownKeys.Contains(line.TargetKey));
+    ReplaceBoxes(shownBoxes);
+    ReplaceLines(systemLines.Concat(LinesWithRegions(regionMap)));
     return Task.CompletedTask;
+  }
+
+  // Core is asked for the world view's regions only while they show.
+  private CodeMapDto RegionMap()
+  {
+    if (!showOptions().ShowsRegions)
+    {
+      return new CodeMapDto(Array.Empty<CodeBoxDto>(), Array.Empty<CodeLineDto>(), Array.Empty<CodeCrumbDto>());
+    }
+
+    CodeMapRequest request = new CodeMapRequest(CodeScopeRef.ForWorld(), Array.Empty<CodeBoxRef>(), false, Collapsed: Collapsed.ToList(), ShowsRegions: true);
+    return CodeMapOrEmpty(request);
+  }
+
+  // The map also has the lines between systems, which this level draws from the system itself.
+  private static IEnumerable<MapLineViewModel> LinesWithRegions(CodeMapDto regionMap)
+  {
+    return regionMap.Lines
+      .Where(line => line.From.Owner.RegionId is not null || line.To.Owner.RegionId is not null)
+      .Select(line => LineFor(line, KeyOfBox));
+  }
+
+  // A system's box is named by its ID, a region's by its code box.
+  private static string KeyOfBox(CodeBoxRef box)
+  {
+    ItemId? systemId = box.Owner.ExternalSystemId ?? box.Owner.SystemId;
+    return systemId?.Value ?? MapBoxViewModel.KeyOf(box);
   }
 
   /// <inheritdoc />
@@ -176,9 +241,7 @@ public partial class WorldLevelViewModel : MapLevelViewModel
   {
     OpenSelectedSystemCommand.NotifyCanExecuteChanged();
     NotifyCanOpenBoxChanged();
-    EditExternalSystemCommand.NotifyCanExecuteChanged();
-    RenameExternalSystemCommand.NotifyCanExecuteChanged();
-    RemoveExternalSystemCommand.NotifyCanExecuteChanged();
+    nodeMenus.NotifyCanExecuteChanged();
     RemoveSelectedItemCommand.NotifyCanExecuteChanged();
     AddExternalSystemCommand.NotifyCanExecuteChanged();
     ChangeBoxMenuItems(MenuItemsFor(Selection.SingleBox));
@@ -192,24 +255,6 @@ public partial class WorldLevelViewModel : MapLevelViewModel
     await Dialogs.ShowDialog(dialog);
   }
 
-  [RelayCommand(CanExecute = nameof(CanEditSelectedExternalSystem))]
-  private async Task EditExternalSystem()
-  {
-    ExternalSystemDto externalSystem = SelectedExternalSystem();
-    ExternalSystemDialogViewModel dialog = ExternalSystemDialogViewModel.ForEdit(OpenSystem, externalSystem);
-    dialog.Activity = Activity;
-    await Dialogs.ShowDialog(dialog);
-  }
-
-  [RelayCommand(CanExecute = nameof(CanEditSelectedExternalSystem))]
-  private async Task RenameExternalSystem()
-  {
-    ExternalSystemDto externalSystem = SelectedExternalSystem();
-    RenameExternalSystemDialogViewModel dialog = new RenameExternalSystemDialogViewModel(OpenSystem, externalSystem);
-    dialog.Activity = Activity;
-    await Dialogs.ShowDialog(dialog);
-  }
-
   /// <inheritdoc />
   protected override void OpenBox(MapBoxViewModel? box, OpenWay way) => OpenAt(MapPlace.SystemLevel, way, showSystemLevel);
 
@@ -218,20 +263,6 @@ public partial class WorldLevelViewModel : MapLevelViewModel
 
   [RelayCommand(CanExecute = nameof(IsOpenSystemSelected))]
   private void OpenSelectedSystem() => showSystemLevel();
-
-  [RelayCommand(CanExecute = nameof(CanRemoveExternalSystem))]
-  private async Task RemoveExternalSystem()
-  {
-    ExternalSystemDto externalSystem = SelectedExternalSystem();
-    string question = RemoveQuestionFor(externalSystem);
-    bool isConfirmed = await Dialogs.Confirm(DialogText.RemoveExternalSystemTitle, question, DialogText.Remove);
-    if (!isConfirmed)
-    {
-      return;
-    }
-
-    await Activity.WriteInBackground(() => OpenSystem.RemoveExternalSystem(externalSystem.Id));
-  }
 
   // Delete and Backspace remove whichever is selected: a line straight away, an external system
   // after asking. The open system's box can't be removed.
@@ -244,26 +275,7 @@ public partial class WorldLevelViewModel : MapLevelViewModel
       return;
     }
 
-    await RemoveExternalSystem();
-  }
-
-  // The remove question names the external system and, if it has links either way, says how many
-  // of each pattern go with it.
-  private string RemoveQuestionFor(ExternalSystemDto externalSystem)
-  {
-    LinkEndRef end = LinkEndRef.ForExternalSystem(externalSystem.Id);
-    List<IntegrationDto> links = OpenSystem.Current.Integrations
-      .Where(integration => integration.Link.Source == end || integration.Link.Target == end)
-      .ToList();
-
-    if (links.Count == 0)
-    {
-      return string.Format(CultureInfo.CurrentCulture, DialogText.RemoveExternalSystemQuestionFormat, externalSystem.Name);
-    }
-
-    string heading = string.Format(CultureInfo.CurrentCulture, DialogText.RemoveWithLinksQuestionFormat, externalSystem.Name);
-    IEnumerable<string> lines = new[] { heading }.Concat(LinkCountLines(links));
-    return string.Join(Environment.NewLine, lines);
+    await RemoveExternalSystemCommand.ExecuteAsync(null);
   }
 
   private static ItemKind KindOf(MapBoxViewModel box)
@@ -277,22 +289,17 @@ public partial class WorldLevelViewModel : MapLevelViewModel
   }
 
   // An external system has no level below it.
-  private static bool CanOpenSystemBox(MapBoxViewModel? box) => box is { Ownership: not BoxOwnership.External };
+  private static bool CanOpenSystemBox(MapBoxViewModel? box) => box is { Ownership: not BoxOwnership.External, IsRegion: false };
 
   private bool IsOpenSystemSelected() => CanOpenSystemBox(Selection.SingleBox);
 
-  private bool IsExternalSystemSelected() => Selection.SingleBox is { Ownership: BoxOwnership.External };
-
   private bool CanAddExternalSystem() => CanEdit();
 
-  private bool CanEditSelectedExternalSystem() => IsExternalSystemSelected() && CanEdit();
+  private bool CanRemoveNow() => CanEdit() && Linking is null;
 
-  private bool CanRemoveExternalSystem() => CanEditSelectedExternalSystem() && Linking is null;
-
-  private ExternalSystemDto SelectedExternalSystem()
+  private CodeOwnerRef? SelectedExternalSystem()
   {
-    ItemId selectedId = Selection.SingleBox!.Id!;
-    return OpenSystem.Current.ExternalSystems.Single(externalSystem => externalSystem.Id == selectedId);
+    return Selection.SingleBox is { Ownership: BoxOwnership.External, Id: ItemId id } ? CodeOwnerRef.ForExternalSystem(id) : null;
   }
 
   private bool CanRemoveSelectedItem()
@@ -304,7 +311,7 @@ public partial class WorldLevelViewModel : MapLevelViewModel
   private IEnumerable<MapLineViewModel> LinesBetweenSystems()
   {
     return OpenSystem.Current.Integrations
-      .Where(integration => integration.Link.Source.Kind != ItemKind.BuildUnit)
+      .Where(integration => integration.Link.Source.Kind is ItemKind.System or ItemKind.ExternalSystem)
       .Select(LineFor);
   }
 

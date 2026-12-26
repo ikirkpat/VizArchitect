@@ -110,6 +110,15 @@ public sealed partial class SoftwareSystem
     int? index = groupId is null ? null : IndexOfPackageGroup(groupId);
     RequirePackagesExist(packageNames);
 
+    if (groupId is not null)
+    {
+      List<RegionItem> moving = externalPackages
+        .Where(package => packageNames.Any(name => ItemName.IsSame(package.Name, name)))
+        .Select(package => new RegionItem(CodeOwner.ForPackage(package.Key), null))
+        .ToList();
+      DropPlacementsBeforeMove(moving, new RegionItem(CodeOwner.ForPackageGroup(groupId), null));
+    }
+
     TakePackagesOutOfGroups(packageNames, home);
     if (index is not int target)
     {

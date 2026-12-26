@@ -63,6 +63,10 @@ public partial class PlanItemDetailsViewModel : ObservableObject
   [ObservableProperty]
   private string? stepText;
 
+  /// <summary>A region draft's own fields; null for anything else.</summary>
+  [ObservableProperty]
+  private RegionDraftFieldsViewModel? region;
+
   /// <summary>
   /// Creates the panel for an open system.
   /// </summary>
@@ -78,8 +82,8 @@ public partial class PlanItemDetailsViewModel : ObservableObject
   /// <summary>Whether it shows a draft from the palette, rather than an item on the map.</summary>
   public bool IsDraft => IsShown && draftItem is not null;
 
-  /// <summary>Whether the item needs an ID: a component, build unit or external system draft.</summary>
-  public bool HasId => IsDraft && draftItem!.Kind is PaletteItemKind.Component or PaletteItemKind.BuildUnit or PaletteItemKind.ExternalSystem;
+  /// <summary>Whether the item needs an ID: a component, build unit, external system or region draft.</summary>
+  public bool HasId => IsDraft && draftItem!.Kind is PaletteItemKind.Component or PaletteItemKind.BuildUnit or PaletteItemKind.ExternalSystem or PaletteItemKind.Region;
 
   /// <summary>Whether the item is a package, with a version.</summary>
   public bool HasVersion => IsShown && ShownKind == PaletteItemKind.ExternalPackage;
@@ -148,6 +152,10 @@ public partial class PlanItemDetailsViewModel : ObservableObject
     if (item.Kind == PaletteItemKind.Code)
     {
       ShowKind(place.Owner!.Value, item.CodeKind!.Value, item.Label, null);
+    }
+    else if (item.Kind == PaletteItemKind.Region)
+    {
+      Region = new RegionDraftFieldsViewModel(openSystem, place.RegionLevel!.Value);
     }
 
     IsShown = true;
@@ -250,6 +258,7 @@ public partial class PlanItemDetailsViewModel : ObservableObject
     selected = null;
     selectedStep = null;
     StepText = null;
+    Region = null;
     UsesPicker.Clear();
     shownParentText = string.Empty;
     IdText = string.Empty;
@@ -371,6 +380,15 @@ public partial class PlanItemDetailsViewModel : ObservableObject
         ItemId id = ItemId.Parse(IdText);
         ItemId componentId = draftPlace.ComponentId!;
         return () => openSystem.AddBuildUnit(componentId, id, name, shownDescription, null, null);
+      }
+
+      case PaletteItemKind.Region:
+      {
+        ItemId id = ItemId.Parse(IdText);
+        CodeScopeRef level = draftPlace.RegionLevel!.Value;
+        MapDropSpot? spot = draftPlace.RegionSpot;
+        NewRegion newRegion = new NewRegion(id, name, shownDescription, Region!.SelectedShape.Shape, Region.IsHollow, Region.Color.Color);
+        return () => newRegion.AddTo(openSystem, level, spot);
       }
 
       case PaletteItemKind.ExternalPackage:

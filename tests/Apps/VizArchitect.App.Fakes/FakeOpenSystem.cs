@@ -378,6 +378,15 @@ public sealed partial class FakeOpenSystem : IOpenSystem
   };
 
   /// <summary>
+  /// The source points every region has, as the built-in catalog gives them.
+  /// </summary>
+  public IReadOnlyList<SourcePointDto> RegionSourcePoints { get; } = new[]
+  {
+    new SourcePointDto(ItemId.Parse("dependent-region"), "dependent region", IntegrationIcon.DependsOn),
+    new SourcePointDto(ItemId.Parse("calling-region"), "calling region", IntegrationIcon.ResultsInCalls),
+  };
+
+  /// <summary>
   /// Each kind of item <see cref="SourcePointsOn"/> was asked about, in order.
   /// </summary>
   public IReadOnlyList<ItemKind> SourcePointKindsAsked => sourcePointKindsAsked;
@@ -504,6 +513,11 @@ public sealed partial class FakeOpenSystem : IOpenSystem
       return new[] { TypeSourcePoints[0] };
     }
 
+    if (kind == ItemKind.Region)
+    {
+      return RegionSourcePoints;
+    }
+
     return Array.Empty<SourcePointDto>();
   }
 
@@ -604,7 +618,7 @@ public sealed partial class FakeOpenSystem : IOpenSystem
   public IReadOnlyList<IReadOnlyList<PlanItemRef>> RemovedItemLists => removedItemLists;
 
   /// <inheritdoc />
-  /// <remarks>Records the items and takes out the components, build units, external systems and groups among them.</remarks>
+  /// <remarks>Records the items and takes out the components, build units, external systems, groups and regions among them.</remarks>
   public void RemoveItems(IReadOnlyList<PlanItemRef> items)
   {
     Edit(nameof(RemoveItems));
@@ -623,6 +637,7 @@ public sealed partial class FakeOpenSystem : IOpenSystem
       ExternalSystems = Current.ExternalSystems.Where(external => !externalIds.Contains(external.Id)).ToList(),
       PackageGroups = Current.PackageGroups.Where(group => !groupIds.Contains(group.Id)).ToList(),
     };
+    TakeOutRegions(items.Where(item => item.Kind == ItemKind.Region && item.Link is null).Select(item => item.Id!).ToList());
     PlanDto? openPlan = Plans.FirstOrDefault(plan => plan.Id == OpenPlanId);
     MarkChanged(null, new ChangeSummaryDto(ChangeAction.Removed, null, Array.Empty<string>(), items.Count, null, openPlan?.Id, openPlan?.Title, 0));
   }
@@ -874,7 +889,7 @@ public sealed partial class FakeOpenSystem : IOpenSystem
   public void AddIntegration(IntegrationRef link)
   {
     Edit(nameof(AddIntegration));
-    string patternName = link.PatternId == CallsOutToId ? CallsOutToName : PackageReferenceName;
+    string patternName = PairFrom(link.SourcePointId).PatternName;
     IntegrationDto integration = new IntegrationDto(link, patternName, false);
     Current = Current with { Integrations = Current.Integrations.Append(integration).ToList() };
     MarkChanged(null);
@@ -1030,6 +1045,16 @@ public sealed partial class FakeOpenSystem : IOpenSystem
       return new LinkPairDto(CallsOutToId, CallsOutToName, ItemId.Parse("system-dependency-target"), "system dependency target", IntegrationIcon.Arrow);
     }
 
+    if (sourcePointId == ItemId.Parse("dependent-region"))
+    {
+      return new LinkPairDto(ItemId.Parse("depends-on"), "depends on", ItemId.Parse("needed-region"), "needed region", IntegrationIcon.DependsOn);
+    }
+
+    if (sourcePointId == ItemId.Parse("calling-region"))
+    {
+      return new LinkPairDto(ItemId.Parse("results-in-calls-to"), "results in calls to", ItemId.Parse("called-region"), "called region", IntegrationIcon.ResultsInCalls);
+    }
+
     ItemId patternId = ItemId.Parse("package-reference");
     if (sourcePointId == ItemId.Parse("source-reference"))
     {
@@ -1049,13 +1074,18 @@ public sealed partial class FakeOpenSystem : IOpenSystem
     return new LinkTargetDto(pair, null);
   }
 
-  // The other build units in the source's component, or every other system.
+  // The other build units in the source's component, every other region, or every other system.
   private IEnumerable<ItemId> CandidateTargetIds(LinkEndRef source)
   {
     if (source.Kind == ItemKind.BuildUnit)
     {
       ComponentDto component = Current.Components.Single(candidate => candidate.Id == source.ComponentId);
       return component.BuildUnits.Select(unit => unit.Id).Where(id => id != source.Id);
+    }
+
+    if (source.Kind == ItemKind.Region)
+    {
+      return Current.Regions.Select(region => region.Id).Where(id => id != source.Id);
     }
 
     IEnumerable<ItemId> systemIds = new[] { Current.Id }.Concat(Current.ExternalSystems.Select(external => external.Id));

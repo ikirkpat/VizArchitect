@@ -40,6 +40,33 @@ public static class ToastText
   /// <summary>Packages left their group.</summary>
   public const string LeftGroupFormat = "{0} removed from group {1}";
 
+  /// <summary>Items were put in a region.</summary>
+  public const string PlacedInRegionFormat = "{0} moved into region {1}";
+
+  /// <summary>Items were taken out of their regions.</summary>
+  public const string TakenOutOfRegionFormat = "{0} removed from its region";
+
+  /// <summary>A region was put in a hollow region's middle.</summary>
+  public const string PutInMiddleFormat = "{0} moved into the middle of {1}";
+
+  /// <summary>A region was taken out of a hollow region's middle.</summary>
+  public const string TakenOutOfMiddleFormat = "{0} moved out of the middle of {1}";
+
+  /// <summary>A nested region was fitted to the region around it.</summary>
+  public const string MadeSubRegionFormat = "{0} made a sub-region";
+
+  /// <summary>A sub-region was given a new place among the others.</summary>
+  public const string ReorderedFormat = "{0} moved to a new place in its region";
+
+  /// <summary>A region was divided equally between its sub-regions.</summary>
+  public const string SharedEquallyFormat = "{0} shared equally";
+
+  /// <summary>Regions were moved, resized or turned.</summary>
+  public const string ArrangedFormat = "{0} arranged";
+
+  /// <summary>A level's regions went back to where the map's layout puts them.</summary>
+  public const string LayoutResetFormat = "Layout of {0} reset";
+
   /// <summary>A planned change was taken back out of the plan.</summary>
   public const string RevertedFormat = "Change to {0} reverted";
 

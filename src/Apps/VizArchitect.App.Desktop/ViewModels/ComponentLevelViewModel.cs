@@ -1,4 +1,3 @@
-using System.Globalization;
 using CommunityToolkit.Mvvm.Input;
 using VizArchitect.App.Desktop.Dialogs;
 using VizArchitect.App.Desktop.Text;
@@ -16,6 +15,7 @@ public partial class ComponentLevelViewModel : MapLevelViewModel
   private readonly Action<CodeScopeRef> openCode;
   private readonly Func<CodeShowOptions> showOptions;
   private readonly PackageGroupMenu groupMenu;
+  private readonly NodeMenus nodeMenus;
 
   // Where the build units being dragged may go, once Core answers; null until then.
   private BuildUnitMoveTargetsDto? moveTargets;
@@ -44,6 +44,7 @@ public partial class ComponentLevelViewModel : MapLevelViewModel
     : base(openSystem, dialogs, activity, openInEditor)
   {
     groupMenu = new PackageGroupMenu(openSystem, dialogs, activity, () => FindScope, CanEdit);
+    nodeMenus = new NodeMenus(openSystem, dialogs, activity, SelectedOwnBuildUnit, SelectedRemovableBuildUnit, CanEdit, CanRemoveNow, generateCode);
     ComponentId = componentId;
     this.generateCode = generateCode;
     this.openCode = openCode;
@@ -61,6 +62,21 @@ public partial class ComponentLevelViewModel : MapLevelViewModel
   /// The ID of the component shown.
   /// </summary>
   public ItemId ComponentId { get; private set; }
+
+  /// <summary>Edits the selected build unit in a dialog.</summary>
+  public IAsyncRelayCommand EditBuildUnitCommand => nodeMenus.EditBuildUnitCommand;
+
+  /// <summary>Renames the selected build unit in a dialog.</summary>
+  public IAsyncRelayCommand RenameBuildUnitCommand => nodeMenus.RenameBuildUnitCommand;
+
+  /// <summary>Changes where the selected build unit's code is, in a dialog.</summary>
+  public IAsyncRelayCommand EditCodeCommand => nodeMenus.EditCodeCommand;
+
+  /// <summary>Generates or refreshes the selected build unit's code.</summary>
+  public IAsyncRelayCommand GenerateCodeCommand => nodeMenus.GenerateCodeCommand;
+
+  /// <summary>Removes the selected build unit, after asking.</summary>
+  public IAsyncRelayCommand RemoveBuildUnitCommand => nodeMenus.RemoveBuildUnitCommand;
 
   /// <inheritdoc />
   protected override IReadOnlyList<MapMenuItemViewModel> LevelMapMenuItems { get; }
@@ -82,29 +98,20 @@ public partial class ComponentLevelViewModel : MapLevelViewModel
     .ToList();
 
   /// <inheritdoc />
-  /// <remarks>
-  /// Generate Code becomes Refresh Code once the selected build unit has been generated.
-  /// </remarks>
   protected override IReadOnlyList<MapMenuItemViewModel> LevelBoxMenuItems
   {
     get
     {
-      string generateHeader = SelectedBuildUnitOrNull()?.HasCode == true ? MapText.RefreshCode : MapText.GenerateCode;
-
       List<MapMenuItemViewModel> items = new List<MapMenuItemViewModel>
       {
         new MapMenuItemViewModel(MapText.Open, OpenSelectedBuildUnitCommand),
         OpenInNewTabMenuItem(),
         SplitToNewWindowMenuItem(),
-        new MapMenuItemViewModel(MapText.EditBuildUnit, EditBuildUnitCommand),
-        new MapMenuItemViewModel(MapText.RenameBuildUnit, RenameBuildUnitCommand),
-        new MapMenuItemViewModel(MapText.EditCode, EditCodeCommand),
-        new MapMenuItemViewModel(generateHeader, GenerateCodeCommand),
-        ExpandOrCollapseMenuItem(),
       };
 
+      items.AddRange(nodeMenus.BuildUnitEditItems());
+      items.Add(ExpandOrCollapseMenuItem());
       items.AddRange(DiffMenuItems());
-
       items.AddRange(groupMenu.GroupItems(Selection));
       items.AddRange(OpenInEditorMenuItems());
       items.Add(HideMenuItem());
@@ -112,7 +119,7 @@ public partial class ComponentLevelViewModel : MapLevelViewModel
       items.Add(ShowConnectionsToMenuItem());
       items.Add(ShowConnectionsFromMenuItem());
       items.AddRange(MoveToComponentMenuItems());
-      items.Add(new MapMenuItemViewModel(MapText.RemoveBuildUnit, RemoveBuildUnitCommand));
+      items.Add(nodeMenus.BuildUnitRemoveItem());
       return items;
     }
   }
@@ -222,6 +229,11 @@ public partial class ComponentLevelViewModel : MapLevelViewModel
 
     try
     {
+      if (!await ConfirmBuildUnitDrops(buildUnits, componentId))
+      {
+        return;
+      }
+
       await Activity.WriteInBackground(() => OpenSystem.MoveBuildUnits(buildUnits, componentId));
     }
     catch (DomainRuleException exception)
@@ -364,29 +376,38 @@ public partial class ComponentLevelViewModel : MapLevelViewModel
       options.ShowsPlatformLibraries,
       options.ShowsExternalPackages,
       Collapsed: collapsedCopy,
-      Grouping: grouping);
+      Grouping: grouping,
+      ShowsRegions: options.ShowsRegions);
   }
 
   /// <inheritdoc />
-  /// <remarks>A box per build unit of the component, with its code when Core shows any, then the other code boxes.</remarks>
+  /// <remarks>
+  /// The component's regions, a box per build unit of the component, with its code when Core shows
+  /// any, then the other code boxes.
+  /// </remarks>
   protected override IReadOnlyList<MapBoxViewModel> BoxesOf(CodeMapDto map, IReadOnlyList<ItemIdChange> idChanges)
   {
-    List<MapBoxViewModel> boxes = new List<MapBoxViewModel>();
+    Dictionary<ItemId, CodeBoxDto> codeBoxes = map.Boxes
+      .SelectMany(ItemsIn)
+      .Where(box => IsOwnBuildUnit(box.Ref))
+      .ToDictionary(box => box.Ref.Owner.BuildUnit!.Value.Id);
+
+    List<MapBoxViewModel> buildUnitBoxes = new List<MapBoxViewModel>();
     foreach (BuildUnitDto buildUnit in BuildUnits())
     {
       string? previousKey = PreviousKeyOf(idChanges, ItemKind.BuildUnit, buildUnit.ComponentId, buildUnit.Id);
       BoxStatus status = BoxStatus.Of(buildUnit.LastGeneratedAt, buildUnit.CodeProblem, buildUnit.IsMarkedNew);
       MapBoxViewModel box = new MapBoxViewModel(buildUnit.Id, buildUnit.Name, previousKey, BoxOwnership.Owned, status, buildUnit.PlanStatus);
-      CodeBoxDto? codeBox = map.Boxes.FirstOrDefault(candidate => IsBuildUnit(candidate.Ref, buildUnit.Id));
-      boxes.Add(codeBox is null ? box : box.WithCode(codeBox));
+      buildUnitBoxes.Add(codeBoxes.TryGetValue(buildUnit.Id, out CodeBoxDto? codeBox) ? box.WithCode(codeBox) : box);
     }
 
-    IEnumerable<MapBoxViewModel> codeBoxes = map.Boxes
-      .Where(box => !IsOwnBuildUnit(box.Ref))
+    IEnumerable<MapBoxViewModel> otherBoxes = map.Boxes
+      .Where(box => box.Region is null && !IsOwnBuildUnit(box.Ref))
       .Select(box => CodeBoxFor(box, idChanges));
 
-    boxes.AddRange(codeBoxes);
-    return boxes;
+    return PlacedInRegions(map, idChanges, buildUnitBoxes, KeyOfCodeBox)
+      .Concat(otherBoxes)
+      .ToList();
   }
 
   /// <inheritdoc />
@@ -410,11 +431,6 @@ public partial class ComponentLevelViewModel : MapLevelViewModel
     {
       return new CodeMapDto(Array.Empty<CodeBoxDto>(), Array.Empty<CodeLineDto>(), Array.Empty<CodeCrumbDto>());
     }
-  }
-
-  private bool IsBuildUnit(CodeBoxRef box, ItemId buildUnitId)
-  {
-    return IsOwnBuildUnit(box) && box.Owner.BuildUnit!.Value.Id == buildUnitId;
   }
 
   private IReadOnlyList<BuildUnitRef>? BuildUnitsWithKeys(IReadOnlyList<string> keys)
@@ -456,11 +472,7 @@ public partial class ComponentLevelViewModel : MapLevelViewModel
   {
     OpenSelectedBuildUnitCommand.NotifyCanExecuteChanged();
     NotifyCanOpenBoxChanged();
-    EditBuildUnitCommand.NotifyCanExecuteChanged();
-    RenameBuildUnitCommand.NotifyCanExecuteChanged();
-    EditCodeCommand.NotifyCanExecuteChanged();
-    GenerateCodeCommand.NotifyCanExecuteChanged();
-    RemoveBuildUnitCommand.NotifyCanExecuteChanged();
+    nodeMenus.NotifyCanExecuteChanged();
     RemoveSelectedItemCommand.NotifyCanExecuteChanged();
     AddBuildUnitCommand.NotifyCanExecuteChanged();
     OnPropertyChanged(nameof(BoxMenuItems));
@@ -477,27 +489,7 @@ public partial class ComponentLevelViewModel : MapLevelViewModel
       return;
     }
 
-    await OfferToGenerate(dialog.AddedId, null);
-  }
-
-  // Once a build unit has a language adapter and a new code path, the user is asked whether to
-  // generate its code now.
-  private async Task OfferToGenerate(ItemId buildUnitId, CodePath? previousCodePath)
-  {
-    BuildUnitDto? buildUnit = BuildUnits().FirstOrDefault(candidate => candidate.Id == buildUnitId);
-    if (buildUnit?.LanguageAdapterId is null || buildUnit.CodePath is null || buildUnit.CodePath == previousCodePath)
-    {
-      return;
-    }
-
-    bool isConfirmed = await Dialogs.Confirm(DialogText.GenerateNowTitle, DialogText.GenerateNowQuestion, DialogText.Generate);
-    if (!isConfirmed)
-    {
-      return;
-    }
-
-    BuildUnitRef buildUnitRef = new BuildUnitRef(ComponentId, buildUnitId);
-    await generateCode(new[] { buildUnitRef });
+    await nodeMenus.OfferToGenerate(new BuildUnitRef(ComponentId, dialog.AddedId), null);
   }
 
   /// <inheritdoc />
@@ -540,71 +532,8 @@ public partial class ComponentLevelViewModel : MapLevelViewModel
   [RelayCommand(CanExecute = nameof(CanActOnSelectedBox))]
   private void OpenSelectedBuildUnit() => OpenSelected(OpenWay.InPlace);
 
-  [RelayCommand(CanExecute = nameof(CanEditSelectedBuildUnit))]
-  private async Task EditBuildUnit()
-  {
-    BuildUnitDto buildUnit = SelectedBuildUnit();
-    BuildUnitDialogViewModel dialog = BuildUnitDialogViewModel.ForEdit(OpenSystem, buildUnit, Dialogs);
-    dialog.Activity = Activity;
-    bool isEdited = await Dialogs.ShowDialog(dialog);
-    if (!isEdited)
-    {
-      return;
-    }
-
-    ItemId editedId = ItemId.Parse(dialog.IdText);
-    await OfferToGenerate(editedId, buildUnit.CodePath);
-  }
-
-  [RelayCommand(CanExecute = nameof(CanEditSelectedBuildUnit))]
-  private async Task RenameBuildUnit()
-  {
-    BuildUnitDto buildUnit = SelectedBuildUnit();
-    RenameBuildUnitDialogViewModel dialog = new RenameBuildUnitDialogViewModel(OpenSystem, buildUnit);
-    dialog.Activity = Activity;
-    await Dialogs.ShowDialog(dialog);
-  }
-
-  [RelayCommand(CanExecute = nameof(CanEditSelectedBuildUnit))]
-  private async Task EditCode()
-  {
-    BuildUnitDto buildUnit = SelectedBuildUnit();
-    CodePathDialogViewModel dialog = new CodePathDialogViewModel(OpenSystem, buildUnit, Dialogs);
-    dialog.Activity = Activity;
-    bool isEdited = await Dialogs.ShowDialog(dialog);
-    if (!isEdited)
-    {
-      return;
-    }
-
-    await OfferToGenerate(buildUnit.Id, buildUnit.CodePath);
-  }
-
   /// <inheritdoc />
   protected override Task GenerateBuildUnit(BuildUnitRef buildUnit) => generateCode(new[] { buildUnit });
-
-  [RelayCommand(CanExecute = nameof(CanEditSelectedBuildUnit))]
-  private async Task GenerateCode()
-  {
-    BuildUnitDto buildUnit = SelectedBuildUnit();
-    BuildUnitRef buildUnitRef = new BuildUnitRef(ComponentId, buildUnit.Id);
-    await generateCode(new[] { buildUnitRef });
-  }
-
-  [RelayCommand(CanExecute = nameof(CanRemoveSelected))]
-  private async Task RemoveBuildUnit()
-  {
-    BuildUnitDto buildUnit = SelectedRemovableBuildUnitOrNull()!;
-    string question = RemoveQuestionFor(buildUnit);
-    bool isConfirmed = await Dialogs.Confirm(DialogText.RemoveBuildUnitTitle, question, DialogText.Remove);
-    if (!isConfirmed)
-    {
-      return;
-    }
-
-    ItemId componentId = buildUnit.ComponentId;
-    await Activity.WriteInBackground(() => OpenSystem.RemoveBuildUnit(componentId, buildUnit.Id));
-  }
 
   // Delete and Backspace remove whichever is selected: a line straight away, a build unit after
   // asking.
@@ -617,80 +546,32 @@ public partial class ComponentLevelViewModel : MapLevelViewModel
       return;
     }
 
-    await RemoveBuildUnit();
+    await RemoveBuildUnitCommand.ExecuteAsync(null);
   }
 
-  // The remove question names the build unit and, if it has links either way, says how many of
-  // each pattern go with it.
-  private string RemoveQuestionFor(BuildUnitDto buildUnit)
-  {
-    List<IntegrationDto> links = OpenSystem.Current.Integrations
-      .Where(integration => Touches(integration.Link, buildUnit))
-      .ToList();
-
-    if (links.Count == 0)
-    {
-      return string.Format(CultureInfo.CurrentCulture, DialogText.RemoveBuildUnitQuestionFormat, buildUnit.Name);
-    }
-
-    string heading = string.Format(CultureInfo.CurrentCulture, DialogText.RemoveWithLinksQuestionFormat, buildUnit.Name);
-    IEnumerable<string> lines = new[] { heading }.Concat(LinkCountLines(links));
-    return string.Join(Environment.NewLine, lines);
-  }
-
-  private static bool Touches(IntegrationRef link, BuildUnitDto buildUnit)
-  {
-    bool isSource = link.Source.ComponentId == buildUnit.ComponentId && link.Source.Id == buildUnit.Id;
-    bool isTarget = link.Target.ComponentId == buildUnit.ComponentId && link.Target.Id == buildUnit.Id;
-    return isSource || isTarget;
-  }
-
-  private bool CanActOnSelectedBox() => Selection.SingleBox is not null && !IsBusy;
-
-  // Only this component's own build units can be edited, generated or removed here.
-  private bool HasSelectedBuildUnit() => SelectedBuildUnitOrNull() is not null;
+  private bool CanActOnSelectedBox() => Selection.SingleBox is { IsRegion: false } && !IsBusy;
 
   private bool CanAddBuildUnit() => CanEdit();
 
-  private bool CanEditSelectedBuildUnit() => HasSelectedBuildUnit() && CanEdit();
+  // Only this component's own build units can be edited and generated here.
+  private CodeOwnerRef? SelectedOwnBuildUnit()
+  {
+    return Selection.SingleBox?.Id is ItemId id ? CodeOwnerRef.ForBuildUnit(ComponentId, id) : null;
+  }
 
-  // Remove also works on another component's build unit shown here; editing doesn't.
-  private bool CanRemoveSelected() => SelectedRemovableBuildUnitOrNull() is not null && CanEdit() && Linking is null;
+  // Another component's build unit shown here can be removed too.
+  private CodeOwnerRef? SelectedRemovableBuildUnit()
+  {
+    return Selection.SingleBox is MapBoxViewModel box && BuildUnitOf(box) is BuildUnitRef buildUnit
+      ? CodeOwnerRef.ForBuildUnit(buildUnit.ComponentId, buildUnit.Id)
+      : null;
+  }
+
+  private bool CanRemoveNow() => CanEdit() && Linking is null;
 
   private bool CanRemoveSelectedItem()
   {
-    bool hasSelection = SelectedRemovableBuildUnitOrNull() is not null || Selection.SingleLine is not null;
-    return hasSelection && Linking is null && CanEdit();
-  }
-
-  // The selected box's build unit, this component's own or another's shown here.
-  private BuildUnitDto? SelectedRemovableBuildUnitOrNull()
-  {
-    if (Selection.SingleBox is not MapBoxViewModel box || BuildUnitOf(box) is not BuildUnitRef buildUnit)
-    {
-      return null;
-    }
-
-    return OpenSystem.Current.Components
-      .Where(component => component.Id == buildUnit.ComponentId)
-      .SelectMany(component => component.BuildUnits)
-      .FirstOrDefault(candidate => candidate.Id == buildUnit.Id);
-  }
-
-  private BuildUnitDto? SelectedBuildUnitOrNull()
-  {
-    if (Selection.SingleBox?.Id is null)
-    {
-      return null;
-    }
-
-    return BuildUnits().FirstOrDefault(buildUnit => buildUnit.Id == Selection.SingleBox.Id);
-  }
-
-  private BuildUnitDto SelectedBuildUnit()
-  {
-    ItemId selectedId = Selection.SingleBox!.Id!;
-    return BuildUnits().Single(buildUnit => buildUnit.Id == selectedId);
+    return RemoveBuildUnitCommand.CanExecute(null) || (Selection.SingleLine is not null && CanRemoveNow());
   }
 
   private IReadOnlyList<BuildUnitDto> BuildUnits()

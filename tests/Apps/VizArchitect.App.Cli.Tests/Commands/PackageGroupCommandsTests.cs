@@ -126,6 +126,28 @@ public class PackageGroupCommandsTests
   }
 
   [Fact]
+  public async Task Join_AGroupInARegion_ReportsDroppedPlacements()
+  {
+    // Given
+    FakeSystemSessions sessions = new FakeSystemSessions();
+    FakeOpenSystem openSystem = SampleSystem.PutIn(sessions);
+    StartWithLoggingPackages(openSystem);
+    openSystem.StartWithPackageGroups(new PackageGroupDto(ItemId.Parse("logging"), "Logging", null, new[] { "Serilog" }));
+    CodeBoxRef nlog = CodeBoxRef.ForOwner(CodeOwnerRef.ForPackage("nlog@5.2.0"));
+    openSystem.PlacementsDropped = new[] { new PlacementDto(nlog, "NLog", "«package»", ItemId.Parse("domain"), "Domain", true) };
+    CliRun run = new CliRun(sessions);
+
+    // When
+    CliAnswer answer = await run.Run("package-group", "join", "logging", "NLog");
+
+    // Then
+    Assert.Equal(AnswerWriter.OkExitCode, answer.ExitCode);
+    JsonElement dropped = Assert.Single(answer.Result.GetProperty("droppedPlacements").EnumerateArray());
+    Assert.Equal("package:nlog@5.2.0", dropped.GetProperty("box").GetString());
+    Assert.Equal("domain", dropped.GetProperty("region").GetString());
+  }
+
+  [Fact]
   public async Task Leave_TakesThemOutOfAnyGroup()
   {
     // Given

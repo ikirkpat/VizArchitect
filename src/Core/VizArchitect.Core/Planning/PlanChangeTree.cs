@@ -35,6 +35,7 @@ public static class PlanChangeTree
   private const string MemberKindLabel = "«member»";
   private const string RenamedFormat = "renamed from {0}";
   private const string MovedFormat = "moved from {0}";
+  private const string TakenOutFormat = "taken out of {0}";
   private const string InOwnerFormat = "{0} in {1}";
   private const string WhatSeparator = ", ";
 
@@ -69,7 +70,7 @@ public static class PlanChangeTree
       ownChanges.Add(place);
       while (place is not null && !parents.ContainsKey(place))
       {
-        PlanItemRef? parent = TreeParentOf(place, shown);
+        PlanItemRef? parent = TreeParentOf(place, planned);
         parents[place] = parent;
         place = parent;
       }
@@ -145,9 +146,15 @@ public static class PlanChangeTree
 
   // A link sits under the box its source is drawn in (the system, when that's the source);
   // everything else under what holds it, so a package's place in a group sits under the group it's
-  // in, or under the system when it's in none.
-  private static PlanItemRef? TreeParentOf(PlanItemRef place, SoftwareSystem shown)
+  // in, or under the system when it's in none. A node taken out of its region sits under that one.
+  private static PlanItemRef? TreeParentOf(PlanItemRef place, PlannedSystem planned)
   {
+    SoftwareSystem shown = planned.Shown;
+    if (place.Node is not null && shown.RegionOf(place.Node) is null && planned.RegionLeftBy(place) is PlanItemRef left)
+    {
+      return left;
+    }
+
     if (place.Link is not null)
     {
       PlanItemRef source = PlanItemRef.ForEnd(place.Link.Source);
@@ -189,8 +196,14 @@ public static class PlanChangeTree
       return step is null ? string.Empty : FlowStepKindLabelOf(step.Kind);
     }
 
+    if (place.Node is not null)
+    {
+      return KindLabelOf(place.PlacedItem, system);
+    }
+
     return place.Kind switch
     {
+      ItemKind.Region => CodeMapBuilder.RegionKindLabel,
       ItemKind.System => SystemKindLabel,
       ItemKind.Component => CodeMapBuilder.ComponentKindLabel,
       ItemKind.BuildUnit => CodeMapBuilder.BuildUnitKindLabel,
@@ -234,6 +247,13 @@ public static class PlanChangeTree
     }
 
     PlanItemRef actualPlace = planned.ActualPlaceOf(place);
+    if (place.Node is not null)
+    {
+      Region? from = actual.RegionOf(actualPlace.Node!);
+      string format = planned.Shown.RegionOf(place.Node) is null ? TakenOutFormat : MovedFormat;
+      return from is null ? null : string.Format(CultureInfo.InvariantCulture, format, from.Name);
+    }
+
     List<string> notes = new List<string>();
     if (entry.Fields.ContainsKey(PlanFields.Name) || entry.Fields.ContainsKey(PlanFields.Id))
     {

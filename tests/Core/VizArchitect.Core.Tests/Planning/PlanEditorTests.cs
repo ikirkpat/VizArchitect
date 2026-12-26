@@ -417,4 +417,49 @@ public class PlanEditorTests
     Assert.Equal(new[] { "Serilog", "NLog" }, memberships.Select(entry => entry.Item.PackageName));
     Assert.All(memberships, entry => Assert.Equal("logging", entry.Fields[PlanFields.GroupId]));
   }
+
+  [Fact]
+  public void Revert_ASubRegion_KeepsItsNewPlace()
+  {
+    // Given
+    SoftwareSystem actual = RegionPlans.Shop();
+    PlanItemRef second = PlanItemRef.ForRegion(RegionPlans.SecondId);
+    PlanEntry changed = PlanEntry.For(second, PlanEntryChange.Changed, Fields((PlanFields.Name, "Last"), ("arrangement.place.system", "0.5"), ("arrangement.share.system", "0.7")));
+    Plan plan = PlanWith(changed);
+
+    // When
+    IReadOnlyList<PlanEntry> kept = PlanEditor.Revert(plan.Entries, second, OverlayMerge.Build(actual, plan));
+
+    // Then
+    PlanEntry entry = Assert.Single(kept);
+    Assert.Equal(second, entry.Item);
+    Assert.Equal(new[] { ("arrangement.place.system", (string?)"0.5") }, entry.Fields.Select(field => (field.Key, field.Value)));
+  }
+
+  [Fact]
+  public void EditRegion_WithANewId_CarriesItsPlacementEntries()
+  {
+    // Given
+    SoftwareSystem actual = RegionPlans.Shop();
+    PlanItemRef added = PlanItemRef.ForRegion(ItemId.Parse("ports"));
+    PlanItemRef saved = PlanItemRef.ForRegion(RegionPlans.UiId);
+    PlanEntry[] entries =
+    {
+      Added(added, (PlanFields.Name, "Ports"), (PlanFields.Color, "#A8DDB5")),
+      PlanEntry.For(PlanItemRef.ForRegionPlacement(RegionPlans.Billing), PlanEntryChange.Changed, Fields((PlanFields.RegionId, "ports"))),
+      PlanEntry.For(PlanItemRef.ForRegionPlacement(RegionPlans.Orders), PlanEntryChange.Changed, Fields((PlanFields.RegionId, "ui"))),
+    };
+    PlanEdit renamesAdded = new PlanEdit(PlanEditKind.Edit, added, Fields((PlanFields.Id, "adapters"), (PlanFields.Name, "Ports"), (PlanFields.Color, "#A8DDB5")));
+    PlanEdit renamesSaved = new PlanEdit(PlanEditKind.Edit, saved, Fields((PlanFields.Id, "screens"), (PlanFields.Name, "Ui")));
+
+    // When
+    IReadOnlyList<PlanEntry> once = PlanEditor.Fold(entries, renamesAdded, actual, OverlayMerge.Build(actual, PlanWith(entries)));
+    IReadOnlyList<PlanEntry> twice = PlanEditor.Fold(once, renamesSaved, actual, OverlayMerge.Build(actual, PlanWith(once.ToArray())));
+    PlannedSystem planned = OverlayMerge.Build(actual, PlanWith(twice.ToArray()));
+
+    // Then
+    Assert.Empty(planned.Flags);
+    Assert.Equal(new[] { RegionPlans.Billing }, planned.Shown.RegionWithId(ItemId.Parse("adapters")).Nodes);
+    Assert.Equal(new[] { RegionPlans.Orders }, planned.Shown.RegionWithId(ItemId.Parse("screens")).Nodes);
+  }
 }

@@ -34,7 +34,7 @@ public class OutputMapperPlanTests
     CodeMoveCheckDto check = new CodeMoveCheckDto(null, "API", new[] { added }, new[] { unused });
 
     // When
-    MovedOutput output = OutputMapper.Moved(box, check, true);
+    MovedOutput output = OutputMapper.Moved(box, check, true, Array.Empty<DroppedPlacementOutput>());
 
     // Then
     Assert.Equal("node:build-unit:orders/data#T:Shop.Cart", output.Box?.Key);

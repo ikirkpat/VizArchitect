@@ -11,7 +11,7 @@ public static class PlanItemRefs
 {
   /// <summary>
   /// The item a code box is: a code node of its kind, the package, build unit or component that
-  /// owns code, or a package group.
+  /// owns code, a package group, or a region.
   /// </summary>
   /// <param name="box">The box.</param>
   /// <param name="kind">The code node's kind; unused for a box with no code key.</param>
@@ -35,6 +35,16 @@ public static class PlanItemRefs
     if (box.Owner.PackageGroupId is ItemId groupId)
     {
       return PlanItemRef.ForPackageGroup(groupId);
+    }
+
+    if (box.Owner.RegionId is ItemId regionId)
+    {
+      return PlanItemRef.ForRegion(regionId);
+    }
+
+    if (box.Owner.ExternalSystemId is ItemId externalSystemId)
+    {
+      return PlanItemRef.ForExternalSystem(externalSystemId);
     }
 
     return PlanItemRef.ForComponent(box.Owner.ComponentId!);
@@ -81,8 +91,18 @@ public static class PlanItemRefs
   }
 
   /// <summary>
-  /// The key a level draws a comment's node under: a code box's key for a code node, package or
-  /// package group, and the item's ID for the system, a component, a build unit or an external
+  /// The key the level a box is on draws it under. A component, build unit or external system is drawn
+  /// under its ID.
+  /// </summary>
+  public static string KeyOnLevel(CodeBoxRef box)
+  {
+    NoteTargetRef target = NoteTargetRef.ForItem(OfCodeBox(box, null));
+    return BoxKeyOf(target)!;
+  }
+
+  /// <summary>
+  /// The key a level draws a comment's node under: a code box's key for a code node, package,
+  /// package group or region, and the item's ID for the system, a component, a build unit or an external
   /// system. Null for a line, which has no box.
   /// </summary>
   public static string? BoxKeyOf(NoteTargetRef target)
@@ -102,6 +122,13 @@ public static class PlanItemRefs
       CodeOwnerRef group = CodeOwnerRef.ForPackageGroup(item.Id!);
       CodeBoxRef groupBox = CodeBoxRef.ForOwner(group);
       return MapBoxViewModel.KeyOf(groupBox);
+    }
+
+    if (item.Kind == ItemKind.Region)
+    {
+      CodeOwnerRef region = CodeOwnerRef.ForRegion(item.Id!);
+      CodeBoxRef regionBox = CodeBoxRef.ForOwner(region);
+      return MapBoxViewModel.KeyOf(regionBox);
     }
 
     return item.Id?.Value;

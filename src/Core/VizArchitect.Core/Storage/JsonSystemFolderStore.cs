@@ -341,7 +341,7 @@ public sealed class JsonSystemFolderStore : ISystemFolderStore
     List<ExternalSystem> externalSystems = savedExternalSystems.Select(saved => saved.ExternalSystem).ToList();
     List<Plan> plans = await LoadPlans(folderPath);
     List<PackageGroup> packageGroups = await LoadPackageGroups(artifactsFolder);
-    List<Region> regions = await LoadRegions(folderPath);
+    List<Region> regions = await LoadRegions(folderPath, integrations);
     DateTimeOffset? lastRefreshedAt = await LastRefreshedAtIn(places, systemDocument);
     CodeArtifactsStorage storage = systemDocument.CodeArtifacts ?? CodeArtifactsStorage.SystemFiles;
 
@@ -1017,9 +1017,10 @@ public sealed class JsonSystemFolderStore : ISystemFolderStore
 
   // Reads every region file. A file named after another region is refused, so a region that breaks a
   // rule can be named by its file.
-  private static async Task<List<Region>> LoadRegions(string folderPath)
+  private static async Task<List<Region>> LoadRegions(string folderPath, List<Integration> integrations)
   {
     List<Region> regions = new List<Region>();
+    List<Integration> connections = new List<Integration>();
     string regionsFolder = Path.Combine(folderPath, RegionsFolderName);
     if (!Directory.Exists(regionsFolder))
     {
@@ -1039,8 +1040,11 @@ public sealed class JsonSystemFolderStore : ISystemFolderStore
       }
 
       regions.Add(region);
+      connections.AddRange(ConnectionsIn(document, filePath));
     }
 
+    RequireTargetsExist(connections, regions);
+    integrations.AddRange(connections.OrderBy(connection => connection.Source.Id!.Value, StringComparer.Ordinal));
     return regions.OrderBy(region => region.Id.Value, StringComparer.Ordinal).ToList();
   }
 
@@ -1206,6 +1210,29 @@ public sealed class JsonSystemFolderStore : ISystemFolderStore
     catch (DomainRuleException exception)
     {
       throw new SystemFolderException($"{Path.GetFileName(filePath)} has a bad package group: {exception.Message}", exception);
+    }
+  }
+
+  private static IReadOnlyList<Integration> ConnectionsIn(RegionFileDocument document, string filePath)
+  {
+    try
+    {
+      return RegionFiles.LinksIn(document);
+    }
+    catch (DomainRuleException exception)
+    {
+      throw new SystemFolderException($"{Path.GetFileName(filePath)} has a bad connection: {exception.Message}", exception);
+    }
+  }
+
+  private static void RequireTargetsExist(List<Integration> connections, List<Region> regions)
+  {
+    HashSet<ItemId> regionIds = regions.Select(region => region.Id).ToHashSet();
+    Integration? broken = connections.FirstOrDefault(connection => !regionIds.Contains(connection.Target.Id!));
+    if (broken is not null)
+    {
+      string fileName = broken.Source.Id!.Value + ItemFileExtension;
+      throw new SystemFolderException($"{fileName} connects to a region that isn't in this folder, \"{broken.Target.Id}\".");
     }
   }
 
@@ -1441,7 +1468,7 @@ public sealed class JsonSystemFolderStore : ISystemFolderStore
     if (item.IsRegion)
     {
       Region region = system.Regions.Single(candidate => candidate.Id == item.RegionId);
-      return JsonSerializer.Serialize(RegionFiles.ToDocument(region), JsonOptions);
+      return JsonSerializer.Serialize(RegionFiles.ToDocument(region, system.Integrations), JsonOptions);
     }
 
     if (item.IsExternalSystem)

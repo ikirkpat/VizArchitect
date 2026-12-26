@@ -158,4 +158,76 @@ public class LinkCommandsTests
     openSystem.ScriptCodeMap(nodeLevel, new CodeMapDto(Array.Empty<CodeBoxDto>(), Array.Empty<CodeLineDto>(), path));
     return node;
   }
+
+  [Fact]
+  public async Task Add_BetweenRegions_PrintsTheLink()
+  {
+    // Given
+    FakeSystemSessions sessions = new FakeSystemSessions();
+    FakeOpenSystem openSystem = SampleSystem.PutIn(sessions);
+    CliRun run = new CliRun(sessions);
+
+    // When
+    CliAnswer answer = await run.Run(
+      "link", "add", "region:ui", "region:domain",
+      "--source-point", "dependent-region", "--target-point", "needed-region", "--pattern", "depends-on");
+
+    // Then
+    Assert.Equal(AnswerWriter.OkExitCode, answer.ExitCode);
+    Assert.Equal(UiDependsOnDomain(), Assert.Single(openSystem.Current.Integrations).Link);
+    JsonElement link = answer.Result.GetProperty("link");
+    Assert.Equal("region:ui", link.GetProperty("source").GetString());
+    Assert.Equal("region:domain", link.GetProperty("target").GetString());
+    Assert.Equal("depends on", link.GetProperty("pattern").GetString());
+  }
+
+  [Fact]
+  public async Task Targets_OfARegion_AreTheOtherRegions()
+  {
+    // Given
+    FakeSystemSessions sessions = new FakeSystemSessions();
+    FakeOpenSystem openSystem = SampleSystem.PutIn(sessions);
+    foreach (string id in new[] { "ui", "domain" })
+    {
+      openSystem.AddRegion(ItemId.Parse(id), id, null, RegionShape.Circle, false, null, null, null, CodeScopeRef.ForSystem(), null);
+    }
+
+    CliRun run = new CliRun(sessions);
+
+    // When
+    CliAnswer answer = await run.Run("link", "targets", "region:ui", "--point", "dependent-region");
+
+    // Then
+    JsonElement target = Assert.Single(answer.Result.GetProperty("targets").EnumerateArray());
+    Assert.Equal("region:domain", target.GetProperty("item").GetString());
+  }
+
+  [Fact]
+  public async Task List_WithARegionScope_PrintsItsConnections()
+  {
+    // Given
+    FakeSystemSessions sessions = new FakeSystemSessions();
+    FakeOpenSystem openSystem = SampleSystem.PutIn(sessions);
+    openSystem.StartWithIntegrations(
+      new IntegrationDto(SampleSystem.ApiToData(), "package reference", false),
+      new IntegrationDto(UiDependsOnDomain(), "depends on", false));
+    CliRun run = new CliRun(sessions);
+
+    // When
+    CliAnswer answer = await run.Run("link", "list", "--scope", "region:domain");
+
+    // Then
+    JsonElement link = Assert.Single(answer.Result.GetProperty("links").EnumerateArray());
+    Assert.Equal("region:ui", link.GetProperty("source").GetString());
+  }
+
+  private static IntegrationRef UiDependsOnDomain()
+  {
+    return new IntegrationRef(
+      LinkEndRef.ForRegion(ItemId.Parse("ui")),
+      ItemId.Parse("dependent-region"),
+      LinkEndRef.ForRegion(ItemId.Parse("domain")),
+      ItemId.Parse("needed-region"),
+      ItemId.Parse("depends-on"));
+  }
 }

@@ -32,7 +32,7 @@ public static class CodeMoveDrop
     HashSet<string> itemsAndInside = dragged.SelectMany(item => item.WithDescendants()).Select(box => box.Key).ToHashSet();
     MapBoxViewModel? target = boxes
       .SelectMany(box => box.WithDescendants())
-      .Where(box => box.Node is not null && !itemsAndInside.Contains(box.Key) && !placements.IsLabelLine(box.Key))
+      .Where(box => box.Node is not null && !box.IsRegion && !itemsAndInside.Contains(box.Key) && !placements.IsLabelLine(box.Key))
       .Where(box => placements.All.TryGetValue(box.Key, out Rect spot) && spot.Contains(releasePoint))
       .OrderBy(box => placements.All[box.Key].Width * placements.All[box.Key].Height)
       .FirstOrDefault();

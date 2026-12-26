@@ -30,6 +30,12 @@ public sealed class IntegrationCatalog
   private const string ReferencesName = "references";
   private const string ReferencesCodeInName = "references code in";
   private const string ReferencesCodeInIdText = "references-code-in";
+  private const string DependentRegionName = "dependent region";
+  private const string NeededRegionName = "needed region";
+  private const string DependsOnName = "depends on";
+  private const string CallingRegionName = "calling region";
+  private const string CalledRegionName = "called region";
+  private const string ResultsInCallsToName = "results in calls to";
 
   private readonly IReadOnlyList<SourceIntegrationPoint> sourcePoints;
   private readonly IReadOnlyList<TargetIntegrationPoint> targetPoints;
@@ -123,6 +129,24 @@ public sealed class IntegrationCatalog
   /// <summary>The "references code in" pattern's ID.</summary>
   public static ItemId ReferencesCodeInId { get; } = ItemId.Parse(ReferencesCodeInIdText);
 
+  /// <summary>The "dependent region" source point's ID.</summary>
+  public static ItemId DependentRegionId { get; } = ItemId.Parse("dependent-region");
+
+  /// <summary>The "needed region" target point's ID.</summary>
+  public static ItemId NeededRegionId { get; } = ItemId.Parse("needed-region");
+
+  /// <summary>The "depends on" pattern's ID.</summary>
+  public static ItemId DependsOnId { get; } = ItemId.Parse("depends-on");
+
+  /// <summary>The "calling region" source point's ID.</summary>
+  public static ItemId CallingRegionId { get; } = ItemId.Parse("calling-region");
+
+  /// <summary>The "called region" target point's ID.</summary>
+  public static ItemId CalledRegionId { get; } = ItemId.Parse("called-region");
+
+  /// <summary>The "results in calls to" pattern's ID.</summary>
+  public static ItemId ResultsInCallsToId { get; } = ItemId.Parse("results-in-calls-to");
+
   /// <summary>
   /// The catalog that ships with the product. "Package reference" pairs package manager → package
   /// and source reference → source code, on build units, blocking loops. "Calls out to" pairs
@@ -131,7 +155,9 @@ public sealed class IntegrationCatalog
   /// types and members, not blocking loops; "inherits" pairs derived → base and "implements" pairs
   /// type → interface, both on types, blocking loops. "References" pairs referrer → referenced, on
   /// every code item, build unit and external package, not blocking loops; it's roll-up only and
-  /// needs a code end. Every point is automatic.
+  /// needs a code end. Between regions: "depends on" pairs dependent region → needed region, blocking
+  /// loops, and "results in calls to" pairs calling region → called region, not blocking them. Every
+  /// point is automatic.
   /// </summary>
   public static IntegrationCatalog BuiltIn { get; } = MakeBuiltIn();
 
@@ -199,10 +225,16 @@ public sealed class IntegrationCatalog
   /// <summary>
   /// The pattern a link of this pattern rolls up into between two boxes of these kinds: the first
   /// pattern along its roll-up chain that can join them, or null when none can (or the pattern
-  /// rolls up into nothing), for a plain line.
+  /// rolls up into nothing), for a plain line. Every pattern rolls up into "depends on" when either box is
+  /// a region.
   /// </summary>
   public IntegrationPattern? RollUpFor(ItemId patternId, ItemKind fromKind, ItemKind toKind)
   {
+    if (fromKind == ItemKind.Region || toKind == ItemKind.Region)
+    {
+      return Pattern(DependsOnId);
+    }
+
     ItemId? next = Pattern(patternId).RollsUpInto;
     while (next is not null)
     {
@@ -326,6 +358,8 @@ public sealed class IntegrationCatalog
     AddImplements(sourcePoints, targetPoints, patterns);
     AddReferences(sourcePoints, targetPoints, patterns);
     AddReferencesCodeIn(patterns);
+    AddDependsOn(sourcePoints, targetPoints, patterns);
+    AddResultsInCallsTo(sourcePoints, targetPoints, patterns);
 
     return new IntegrationCatalog(sourcePoints, targetPoints, patterns);
   }
@@ -407,8 +441,8 @@ public sealed class IntegrationCatalog
     bool doesBlockLoops = false;
     PatternRules rules = PatternRules.Explicit(ReferencesId);
 
-    AddCodePattern(
-      new CodePatternShape(ReferenceId, ReferenceName, TargetId, TargetName, CallsId, CallsName),
+    AddOnePairPattern(
+      new OnePairShape(ReferenceId, ReferenceName, TargetId, TargetName, CallsId, CallsName),
       IntegrationIcon.Call,
       ArrowHeadStyle.Open,
       onTypesAndMembers,
@@ -428,8 +462,8 @@ public sealed class IntegrationCatalog
     bool doesBlockLoops = true;
     PatternRules rules = PatternRules.Explicit(ReferencesId);
 
-    AddCodePattern(
-      new CodePatternShape(DerivedId, DerivedName, BaseId, BaseName, InheritsId, InheritsName),
+    AddOnePairPattern(
+      new OnePairShape(DerivedId, DerivedName, BaseId, BaseName, InheritsId, InheritsName),
       IntegrationIcon.Inherits,
       ArrowHeadStyle.Hollow,
       onTypes,
@@ -449,8 +483,8 @@ public sealed class IntegrationCatalog
     bool doesBlockLoops = true;
     PatternRules rules = PatternRules.Explicit(ReferencesId);
 
-    AddCodePattern(
-      new CodePatternShape(TypePointId, TypePointName, InterfaceId, InterfaceName, ImplementsId, ImplementsName),
+    AddOnePairPattern(
+      new OnePairShape(TypePointId, TypePointName, InterfaceId, InterfaceName, ImplementsId, ImplementsName),
       IntegrationIcon.Implements,
       ArrowHeadStyle.Hollow,
       onTypes,
@@ -482,8 +516,8 @@ public sealed class IntegrationCatalog
     bool doesBlockLoops = false;
     PatternRules rules = PatternRules.RollUpOnly(PackageReferenceId);
 
-    AddCodePattern(
-      new CodePatternShape(ReferrerId, ReferrerName, ReferencedId, ReferencedName, ReferencesId, ReferencesName),
+    AddOnePairPattern(
+      new OnePairShape(ReferrerId, ReferrerName, ReferencedId, ReferencedName, ReferencesId, ReferencesName),
       IntegrationIcon.Arrow,
       ArrowHeadStyle.Open,
       onCodeBuildUnitsAndPackages,
@@ -519,10 +553,52 @@ public sealed class IntegrationCatalog
     patterns.Add(pattern);
   }
 
-  // Adds one pattern between code nodes with its single source → target pair; both points share
+  private static void AddDependsOn(
+    List<SourceIntegrationPoint> sourcePoints,
+    List<TargetIntegrationPoint> targetPoints,
+    List<IntegrationPattern> patterns)
+  {
+    ItemKind[] onRegions = { ItemKind.Region };
+    bool doesBlockLoops = true;
+    PatternRules rules = PatternRules.Explicit(null);
+
+    AddOnePairPattern(
+      new OnePairShape(DependentRegionId, DependentRegionName, NeededRegionId, NeededRegionName, DependsOnId, DependsOnName),
+      IntegrationIcon.DependsOn,
+      ArrowHeadStyle.Open,
+      onRegions,
+      doesBlockLoops,
+      rules,
+      sourcePoints,
+      targetPoints,
+      patterns);
+  }
+
+  private static void AddResultsInCallsTo(
+    List<SourceIntegrationPoint> sourcePoints,
+    List<TargetIntegrationPoint> targetPoints,
+    List<IntegrationPattern> patterns)
+  {
+    ItemKind[] onRegions = { ItemKind.Region };
+    bool doesBlockLoops = false;
+    PatternRules rules = PatternRules.Explicit(null);
+
+    AddOnePairPattern(
+      new OnePairShape(CallingRegionId, CallingRegionName, CalledRegionId, CalledRegionName, ResultsInCallsToId, ResultsInCallsToName),
+      IntegrationIcon.ResultsInCalls,
+      ArrowHeadStyle.Open,
+      onRegions,
+      doesBlockLoops,
+      rules,
+      sourcePoints,
+      targetPoints,
+      patterns);
+  }
+
+  // Adds one pattern with its single source → target pair; both points share
   // the pattern's icon and kinds, and are automatic.
-  private static void AddCodePattern(
-    CodePatternShape shape,
+  private static void AddOnePairPattern(
+    OnePairShape shape,
     IntegrationIcon icon,
     ArrowHeadStyle arrowHead,
     ItemKind[] kinds,
@@ -565,7 +641,7 @@ public sealed class IntegrationCatalog
     public static PatternRules RollUpOnly(ItemId? rollsUpInto) => new PatternRules(PatternOrigin.RollUpOnly, true, rollsUpInto);
   }
 
-  private sealed record CodePatternShape(
+  private sealed record OnePairShape(
     ItemId SourceId,
     string SourceName,
     ItemId TargetId,

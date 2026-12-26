@@ -47,6 +47,31 @@ public class DrillDownTests
   }
 
   [AvaloniaFact]
+  public void DoubleClickingARegion_OpensIt()
+  {
+    // Given
+    MainWindow window = MapWindowDriver.ShowShopWithOrdersAndBilling(out MainWindowViewModel viewModel);
+    FakeOpenSystem openSystem = (FakeOpenSystem)viewModel.Map!.OpenSystem;
+    ItemId domainId = ItemId.Parse("domain");
+    openSystem.AddRegion(domainId, "Domain", null, RegionShape.Circle, false, null, null, null, CodeScopeRef.ForSystem(), null);
+    CodeBoxDto orders = RegionBoxes.Box(CodeOwnerRef.ForComponent(OrdersId), "Orders");
+    openSystem.AnswerCodeMap(request => request.Scope.Box is null ? RegionBoxes.Map(RegionBoxes.Circle("domain", orders)) : RegionBoxes.Map(orders));
+    viewModel.Map.Level.Refresh();
+    Dispatcher.UIThread.RunJobs();
+    MapCanvas canvas = CanvasOf(window);
+    Rect domain = canvas.LaidOutBoxes[RegionBoxes.KeyOf("domain")];
+    Point belowItsNode = new Point(domain.Center.X, domain.Bottom - 20);
+
+    // When
+    DoubleClickAt(window, canvas, canvas.Viewport.ToScreenPoint(belowItsNode));
+
+    // Then
+    RegionLevelViewModel level = Assert.IsType<RegionLevelViewModel>(canvas.Level);
+    Assert.Equal(domainId, level.RegionId);
+    Assert.Equal(new[] { MapBoxViewModel.KeyOf(orders.Ref) }, canvas.LaidOutBoxes.Keys);
+  }
+
+  [AvaloniaFact]
   public void RightClickAComponent_Open_ShowsItsLevel()
   {
     // Given
@@ -67,7 +92,7 @@ public class DrillDownTests
     Dispatcher.UIThread.RunJobs();
 
     // Then
-    Assert.Equal(new object?[] { MapText.Open, MapText.OpenInNewTab, MapText.SplitToNewWindow, MapText.EditComponent, MapText.RenameComponent, MapText.Hide, MapText.ShowConnectionsTo, MapText.ShowConnectionsFrom, MapText.RemoveComponent }, headers);
+    Assert.Equal(new object?[] { MapText.Open, MapText.OpenInNewTab, MapText.SplitToNewWindow, MapText.EditComponent, MapText.RenameComponent, MapText.Hide, MapText.ShowConnectionsTo, MapText.ShowConnectionsFrom, MapText.RemoveComponent, MapText.MoveToRegion }, headers);
     ComponentLevelViewModel level = Assert.IsType<ComponentLevelViewModel>(canvas.Level);
     Assert.Equal(OrdersId, level.ComponentId);
   }

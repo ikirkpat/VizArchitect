@@ -16,6 +16,7 @@ public sealed partial class SoftwareSystem
   private const string SolidCantSurroundFormat = "\"{0}\" isn't hollow, so it can't surround a region.";
   private const string SubRegionCantBeSurroundedFormat = "\"{0}\" is a sub-region, so it can't be surrounded.";
   private const string AlreadySurroundedFormat = "\"{0}\" is already surrounded by another region.";
+  private const string ParentAndMiddleReason = "A region goes in another region or in one's middle, not both.";
   private const string NodePlacedTwiceReason = "A node in it is placed twice.";
 
   private readonly List<Region> regions = new List<Region>();
@@ -29,10 +30,13 @@ public sealed partial class SoftwareSystem
   /// Adds a region.
   /// </summary>
   /// <param name="region">The region, with nothing placed in it.</param>
+  /// <param name="outerId">The ID of the hollow region to put around it; null for none.</param>
   /// <exception cref="DomainRuleException">
-  /// The name is blank, another region has the ID or name, or there's no region with its parent's ID.
+  /// The name is blank, another region has the ID or name, there's no region with its parent's ID, it
+  /// was given both a parent and a region around it, or it can't go in that one's middle. Nothing was
+  /// changed.
   /// </exception>
-  public void AddRegion(Region region)
+  public void AddRegion(Region region, ItemId? outerId = null)
   {
     RequireRegionIsUnique(null, region.Id, region.Name);
     if (region.ParentId is not null)
@@ -40,8 +44,32 @@ public sealed partial class SoftwareSystem
       IndexOfRegion(region.ParentId);
     }
 
-    regions.Add(region);
+    if (outerId is null)
+    {
+      regions.Add(region);
+      return;
+    }
+
+    if (region.ParentId is not null)
+    {
+      throw new DomainRuleException(ParentAndMiddleReason);
+    }
+
+    IndexOfRegion(outerId);
+    List<Region> after = regions.Append(region).ToList();
+    if (new RegionSurrounding(after).WhyRefused(region.Id, outerId) is string reason)
+    {
+      throw new DomainRuleException(reason);
+    }
+
+    ReplaceRegions(PutInMiddle(after, region.Id, outerId));
   }
+
+  /// <summary>
+  /// The region with this ID.
+  /// </summary>
+  /// <exception cref="DomainRuleException">There's no region with that ID.</exception>
+  public Region RegionWithId(ItemId id) => regions[IndexOfRegion(id)];
 
   // Saved regions go through the same rules. A region may come before the ones it names, so what it
   // names is checked once they're all here.
@@ -175,7 +203,9 @@ public sealed partial class SoftwareSystem
     }
   }
 
-  private int IndexOfRegion(ItemId id)
+  private int IndexOfRegion(ItemId id) => IndexIn(regions, id);
+
+  private static int IndexIn(List<Region> regions, ItemId id)
   {
     int index = regions.FindIndex(region => region.Id == id);
     if (index < 0)

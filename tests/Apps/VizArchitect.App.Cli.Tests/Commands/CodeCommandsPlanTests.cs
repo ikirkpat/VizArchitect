@@ -219,6 +219,25 @@ public class CodeCommandsPlanTests
     Assert.Equal("node:build-unit:core/api#T:Shop.Cart", answer.Result.GetProperty("box").GetProperty("key").GetString());
   }
 
+  [Fact]
+  public async Task Move_IntoAParentInARegion_ReportsDroppedPlacements()
+  {
+    // Given
+    FakeSystemSessions sessions = new FakeSystemSessions();
+    FakeOpenSystem openSystem = PlannedSystemIn(sessions);
+    openSystem.PlacementsDropped = new[] { new PlacementDto(Cart, "Cart", "«class»", ItemId.Parse("domain"), "Domain", true) };
+    CliRun run = new CliRun(sessions);
+
+    // When
+    CliAnswer answer = await run.Run("code", "move", CartText, "--parent", "build-unit:core/api", "--plan", "add-payments");
+
+    // Then
+    Assert.Equal(AnswerWriter.OkExitCode, answer.ExitCode);
+    JsonElement dropped = Assert.Single(answer.Result.GetProperty("droppedPlacements").EnumerateArray());
+    Assert.Equal(CartText, dropped.GetProperty("box").GetString());
+    Assert.Equal("domain", dropped.GetProperty("region").GetString());
+  }
+
   [Theory]
   [InlineData("build-unit:core/api")]
   [InlineData("package:serilog@3.1.0")]

@@ -4,8 +4,8 @@ using VizArchitect.Domain.Common;
 namespace VizArchitect.Core.Systems;
 
 /// <summary>
-/// The links part of the system: adding links between build units, or between the open system and
-/// its external systems, and checking what a link being drawn can reach. Every rule about links is
+/// The links part of the system: adding links between build units, between the open system and its
+/// external systems, or between regions, and checking what a link being drawn can reach. Every rule about links is
 /// checked here.
 /// </summary>
 public sealed partial class SoftwareSystem
@@ -25,17 +25,20 @@ public sealed partial class SoftwareSystem
   /// <summary>Why an item can't be linked to itself.</summary>
   public const string SelfLinkReason = "An item can't be linked to itself.";
 
-  /// <summary>Why a build unit and a system can't be linked.</summary>
-  public const string OtherLevelReason = "Only build units with build units, or systems with systems, can be linked.";
+  /// <summary>Why items of different sorts, such as a build unit and a system, can't be linked.</summary>
+  public const string OtherLevelReason = "Only build units with build units, systems with systems, or regions with regions, can be linked.";
+
+  /// <summary>Why two regions can't be connected when one is inside the other.</summary>
+  public const string RegionInsideOtherReason = "One of these regions is inside the other, so they can't be connected.";
 
   /// <summary>Why a link that isn't there can't be removed.</summary>
   public const string NoSuchLinkReason = "That link isn't there.";
 
   /// <summary>
-  /// Adds a link between two build units in one component, or between two systems.
+  /// Adds a link between two build units in one component, between two systems, or between two regions.
   /// </summary>
   /// <exception cref="DomainRuleException">
-  /// An end is missing, both ends are the same item, a build unit is linked to a system, a point or the pattern is unknown, a point isn't allowed on
+  /// An end is missing, both ends are the same item, the ends are different sorts of item, one region is inside the other, a point or the pattern is unknown, a point isn't allowed on
   /// its end's kind, the pattern doesn't pair the two points, the same link is already there, or the
   /// link would make a loop where loops are blocked.
   /// </exception>
@@ -93,7 +96,7 @@ public sealed partial class SoftwareSystem
   /// <summary>
   /// What a link started from <paramref name="sourcePointId"/> on <paramref name="source"/> can
   /// reach: the pairs it can go through, and a verdict for every other build unit in the same
-  /// component, or, from a system, for every other system.
+  /// component, or, from a system or region, for every other one.
   /// </summary>
   /// <exception cref="DomainRuleException">
   /// There's no such item or source point, or the point isn't allowed on the item's kind.
@@ -180,13 +183,16 @@ public sealed partial class SoftwareSystem
       throw new DomainRuleException(SelfLinkReason);
     }
 
-    bool isSourceBuildUnit = link.Source.Kind == ItemKind.BuildUnit;
-    bool isTargetBuildUnit = link.Target.Kind == ItemKind.BuildUnit;
-    if (isSourceBuildUnit != isTargetBuildUnit)
+    bool isBuildUnitWithAnother = IsOneOfKind(link, ItemKind.BuildUnit);
+    bool isRegionWithAnother = IsOneOfKind(link, ItemKind.Region);
+    if (isBuildUnitWithAnother || isRegionWithAnother)
     {
       throw new DomainRuleException(OtherLevelReason);
     }
   }
+
+  // Whether just one end of a link is of this kind.
+  private static bool IsOneOfKind(Integration link, ItemKind kind) => (link.Source.Kind == kind) != (link.Target.Kind == kind);
 
   private static TargetIntegrationPoint TargetPointOn(ItemId targetPointId, ItemKind kind)
   {
@@ -238,6 +244,11 @@ public sealed partial class SoftwareSystem
   // Why the system's links refuse this new one, or null if they don't.
   private string? WhyRefused(Integration link, SourceIntegrationPoint sourcePoint, IntegrationPattern pattern)
   {
+    if (link.Source.Kind == ItemKind.Region && IsOneNestedInTheOther(link.Source.Id!, link.Target.Id!))
+    {
+      return RegionInsideOtherReason;
+    }
+
     if (integrations.Any(integration => integration.IsSameLinkAs(link)))
     {
       return AlreadyLinkedReason;
@@ -250,6 +261,13 @@ public sealed partial class SoftwareSystem
     }
 
     return null;
+  }
+
+  // A hollow region and the ones it surrounds are side by side, so they can be connected.
+  private bool IsOneNestedInTheOther(ItemId regionId, ItemId otherRegionId)
+  {
+    RegionNesting nesting = new RegionNesting(regions);
+    return nesting.IsNestedIn(regionId, otherRegionId) || nesting.IsNestedIn(otherRegionId, regionId);
   }
 
   // Whether following links of one pattern from one item ever arrives at another.
@@ -309,6 +327,8 @@ public sealed partial class SoftwareSystem
         return "an external package";
       case ItemKind.PackageGroup:
         return "a package group";
+      case ItemKind.Region:
+        return "a region";
       default:
         return "a component";
     }
@@ -328,6 +348,9 @@ public sealed partial class SoftwareSystem
       case ItemKind.ExternalSystem:
         IndexOfExternalSystem(end.Id!);
         return;
+      case ItemKind.Region:
+        IndexOfRegion(end.Id!);
+        return;
       default:
         throw new DomainRuleException($"A {end.Kind} can't be linked.");
     }
@@ -341,8 +364,8 @@ public sealed partial class SoftwareSystem
     }
   }
 
-  // The ends a link from this source could reach: the other build units in its component, or every
-  // other system.
+  // The ends a link from this source could reach: the other build units in its component, every other
+  // region, or every other system.
   private IEnumerable<LinkEnd> CandidateTargetsFor(LinkEnd source)
   {
     if (source.Kind == ItemKind.BuildUnit)
@@ -351,6 +374,13 @@ public sealed partial class SoftwareSystem
       return component.BuildUnits
         .Where(buildUnit => buildUnit.Id != source.Id)
         .Select(buildUnit => LinkEnd.ForBuildUnit(component.Id, buildUnit.Id));
+    }
+
+    if (source.Kind == ItemKind.Region)
+    {
+      return regions
+        .Where(region => region.Id != source.Id)
+        .Select(region => LinkEnd.ForRegion(region.Id));
     }
 
     return SystemEnds().Where(end => end != source);

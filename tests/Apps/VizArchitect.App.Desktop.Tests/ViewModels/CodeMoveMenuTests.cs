@@ -562,4 +562,24 @@ public class CodeMoveMenuTests
     CodeLevelViewModel level = CodeLevelViewModelTests.NewLevel(openSystem, ApiScope);
     return level.Boxes.Single(box => box.Name == "Order");
   }
+
+  [Fact]
+  public async Task Move_ThatWouldTakeTheItemOutOfItsRegion_AsksFirstAndCancelMovesNothing()
+  {
+    // Given
+    FakeOpenSystem openSystem = OpenSystemWithOrder();
+    openSystem.StartPlan(ItemId.Parse("move-code"), "Move code", null, Array.Empty<string>());
+    openSystem.PlacementsDropped = new[] { new PlacementDto(Order, "Order", "«class»", ItemId.Parse("domain"), "Domain", true) };
+    ScriptedDialogService dialogs = new ScriptedDialogService();
+    dialogs.AnswerConfirm(false);
+    CodeMoveMenu menu = new CodeMoveMenu(openSystem, dialogs, new MapActivity(new InlineBackgroundRunner()), () => null, (node, name) => { }, () => { });
+
+    // When
+    bool isMoved = await menu.Move(Order, Billing);
+
+    // Then
+    Assert.False(isMoved);
+    Assert.Contains("Order, in Domain", Assert.Single(dialogs.ConfirmQuestionsAsked));
+    Assert.Empty(openSystem.PlanWrites);
+  }
 }

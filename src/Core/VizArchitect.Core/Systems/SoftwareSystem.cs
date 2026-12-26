@@ -395,6 +395,8 @@ public sealed partial class SoftwareSystem
     int toIndex = IndexOfComponent(toComponentId);
     Component to = components[toIndex];
     RequireBuildUnitIsUnique(to, null, id, buildUnit.Name);
+    RegionItem moving = new RegionItem(CodeOwner.ForBuildUnit(componentId, id), null);
+    DropPlacementsBeforeMove(new[] { moving }, new RegionItem(CodeOwner.ForComponent(toComponentId), null));
 
     int fromIndex = IndexOfComponent(componentId);
     Component from = components[fromIndex];

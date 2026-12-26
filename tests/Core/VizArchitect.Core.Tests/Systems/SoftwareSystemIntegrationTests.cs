@@ -574,4 +574,133 @@ public class SoftwareSystemIntegrationTests
     Assert.Equal(SoftwareSystem.FoundInCodeReason, exception.Message);
     Assert.True(Assert.Single(system.Integrations).IsFromCode);
   }
+
+  [Fact]
+  public void AddIntegration_DependsOnThatMakesALoop_Throws()
+  {
+    // Given
+    SoftwareSystem system = SystemWithRegions(NewRegion("ui"), NewRegion("app"), NewRegion("domain"));
+    system.AddIntegration(DependsOn("ui", "app"));
+    system.AddIntegration(DependsOn("app", "domain"));
+
+    // When
+    DomainRuleException exception = Assert.Throws<DomainRuleException>(() => system.AddIntegration(DependsOn("domain", "ui")));
+
+    // Then
+    Assert.Equal(SoftwareSystem.LoopReason, exception.Message);
+    Assert.Equal(2, system.Integrations.Count);
+  }
+
+  [Fact]
+  public void AddIntegration_ResultsInCallsToThatLoops_IsAllowed()
+  {
+    // Given
+    SoftwareSystem system = SystemWithRegions(NewRegion("ui"), NewRegion("app"));
+    system.AddIntegration(ResultsInCallsTo("ui", "app"));
+
+    // When
+    system.AddIntegration(ResultsInCallsTo("app", "ui"));
+
+    // Then
+    Assert.Equal(2, system.Integrations.Count);
+  }
+
+  [Theory]
+  [InlineData("outer", "inner")]
+  [InlineData("inner", "outer")]
+  public void AddIntegration_BetweenARegionAndOneInsideIt_Throws(string source, string target)
+  {
+    // Given
+    Region outer = NewRegion("outer");
+    Region between = NewRegion("between") with { ParentId = outer.Id };
+    Region inner = NewRegion("inner") with { ParentId = between.Id };
+    SoftwareSystem system = SystemWithRegions(outer, between, inner);
+
+    // When
+    DomainRuleException exception = Assert.Throws<DomainRuleException>(() => system.AddIntegration(ResultsInCallsTo(source, target)));
+
+    // Then
+    Assert.Equal(SoftwareSystem.RegionInsideOtherReason, exception.Message);
+    Assert.Empty(system.Integrations);
+  }
+
+  [Fact]
+  public void AddIntegration_BetweenLayersOfAnOnion_IsAllowed()
+  {
+    // Given
+    Region inner = NewRegion("inner");
+    Region outer = NewRegion("outer") with { IsHollow = true, MiddleRegionId = inner.Id };
+    SoftwareSystem system = SystemWithRegions(outer, inner);
+
+    // When
+    system.AddIntegration(DependsOn("outer", "inner"));
+
+    // Then
+    Assert.Single(system.Integrations);
+  }
+
+  [Fact]
+  public void AddIntegration_BetweenARegionAndABuildUnitOrSystem_ThrowsOtherLevel()
+  {
+    // Given
+    SoftwareSystem system = SystemWithRegions(NewRegion("ui"));
+    LinkEnd ui = LinkEnd.ForRegion(ItemId.Parse("ui"));
+    Integration toSystem = DependsOn("ui", "ui") with { Target = LinkEnd.ForSystem(SystemId) };
+    Integration fromSystem = CallsOutTo(LinkEnd.ForSystem(SystemId), ui);
+
+    // When
+    DomainRuleException toSystemException = Assert.Throws<DomainRuleException>(() => system.AddIntegration(toSystem));
+    DomainRuleException fromSystemException = Assert.Throws<DomainRuleException>(() => system.AddIntegration(fromSystem));
+
+    // Then
+    Assert.Equal(SoftwareSystem.OtherLevelReason, toSystemException.Message);
+    Assert.Equal(SoftwareSystem.OtherLevelReason, fromSystemException.Message);
+  }
+
+  [Fact]
+  public void LinkTargetsFor_ARegion_GivesAVerdictForEveryOtherRegion()
+  {
+    // Given
+    Region outer = NewRegion("outer");
+    Region inner = NewRegion("inner") with { ParentId = outer.Id };
+    SoftwareSystem system = SystemWithRegions(outer, inner, NewRegion("other"));
+
+    // When
+    LinkTargets targets = system.LinkTargetsFor(LinkEnd.ForRegion(inner.Id), IntegrationCatalog.DependentRegionId);
+
+    // Then
+    Assert.Equal(new[] { "other", "outer" }, targets.Verdicts.Keys.Select(id => id.Value).Order());
+    Assert.Equal(SoftwareSystem.RegionInsideOtherReason, targets.Verdicts[outer.Id].RefusedReason);
+    Assert.Equal(IntegrationCatalog.NeededRegionId, targets.Verdicts[ItemId.Parse("other")].Pair?.Pair.TargetPointId);
+  }
+
+  private static Integration DependsOn(string source, string target)
+  {
+    return new Integration(
+      LinkEnd.ForRegion(ItemId.Parse(source)),
+      IntegrationCatalog.DependentRegionId,
+      LinkEnd.ForRegion(ItemId.Parse(target)),
+      IntegrationCatalog.NeededRegionId,
+      IntegrationCatalog.DependsOnId);
+  }
+
+  private static Integration ResultsInCallsTo(string source, string target)
+  {
+    return new Integration(
+      LinkEnd.ForRegion(ItemId.Parse(source)),
+      IntegrationCatalog.CallingRegionId,
+      LinkEnd.ForRegion(ItemId.Parse(target)),
+      IntegrationCatalog.CalledRegionId,
+      IntegrationCatalog.ResultsInCallsToId);
+  }
+
+  private static Region NewRegion(string id)
+  {
+    return new Region(ItemId.Parse(id), id, RegionColor.Parse("#F8BBD0"), MapLevelKey.ForSystem()) { Shape = RegionShape.Circle };
+  }
+
+  private static SoftwareSystem SystemWithRegions(params Region[] regions)
+  {
+    return SoftwareSystem.Restore(SystemId, "Shop", null, null, null, Array.Empty<Component>(), regions: regions);
+  }
 }

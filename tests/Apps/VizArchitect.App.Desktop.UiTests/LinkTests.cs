@@ -518,6 +518,38 @@ public class LinkTests
     Assert.Equal(("orders", "billing"), (drawn.Line.SourceKey, drawn.Line.TargetKey));
   }
 
+  [AvaloniaFact]
+  public void DraggingFromARegionsIcon_ConnectsTwoRegions()
+  {
+    // Given
+    MainWindow window = MapWindowDriver.ShowShopWithOrdersAndBilling(out MainWindowViewModel viewModel, out _, out _);
+    MapCanvas canvas = CanvasOf(window);
+    FakeOpenSystem openSystem = (FakeOpenSystem)viewModel.Map!.OpenSystem;
+    openSystem.AnswerCodeMap(request => RegionBoxes.ConnectedMap(openSystem, RegionBoxes.Circle("ui"), RegionBoxes.Circle("domain")));
+    foreach (string regionId in new[] { "ui", "domain" })
+    {
+      openSystem.AddRegion(ItemId.Parse(regionId), regionId, null, RegionShape.Circle, false, null, null, null, CodeScopeRef.ForSystem(), null);
+    }
+
+    Dispatcher.UIThread.RunJobs();
+    window.UpdateLayout();
+    Point uiCenter = canvas.Viewport.ToScreenPoint(canvas.LaidOutBoxes[RegionBoxes.KeyOf("ui")].Center);
+    Point domainCenter = canvas.Viewport.ToScreenPoint(canvas.LaidOutBoxes[RegionBoxes.KeyOf("domain")].Center);
+
+    // When
+    MoveTo(window, canvas, uiCenter);
+    IReadOnlyList<ShownIcon> icons = canvas.ShownIcons;
+    Point icon = canvas.Viewport.ToScreenPoint(icons[0].Spot.Center);
+    MoveTo(window, canvas, icon);
+    DragFrom(window, canvas, icon, domainCenter - icon);
+
+    // Then
+    Assert.Equal(new[] { "dependent region", "calling region" }, icons.Select(shown => shown.Point.Name));
+    DrawnLine drawn = Assert.Single(canvas.DrawnLines);
+    Assert.Equal("depends on", drawn.Line.Label);
+    Assert.Equal((RegionBoxes.KeyOf("ui"), RegionBoxes.KeyOf("domain")), (drawn.Line.SourceKey, drawn.Line.TargetKey));
+  }
+
   private static IntegrationDto PackageLink(string sourceId, string targetId)
   {
     LinkEndRef source = LinkEndRef.ForBuildUnit(OrdersId, ItemId.Parse(sourceId));

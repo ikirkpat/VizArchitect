@@ -17,6 +17,7 @@ public partial class MoveToComponentDialogViewModel : RuleCheckedDialogViewModel
 
   private readonly IOpenSystem openSystem;
   private readonly IReadOnlyList<BuildUnitRef> buildUnits;
+  private readonly RegionMoves? regionMoves;
 
   [ObservableProperty]
   private string searchText = string.Empty;
@@ -29,8 +30,10 @@ public partial class MoveToComponentDialogViewModel : RuleCheckedDialogViewModel
   /// </summary>
   /// <param name="openSystem">The system searched and changed.</param>
   /// <param name="buildUnits">The build units to move.</param>
-  public MoveToComponentDialogViewModel(IOpenSystem openSystem, IReadOnlyList<BuildUnitRef> buildUnits)
+  /// <param name="regionMoves">Asks before a build unit leaves its region; null never asks.</param>
+  public MoveToComponentDialogViewModel(IOpenSystem openSystem, IReadOnlyList<BuildUnitRef> buildUnits, RegionMoves? regionMoves = null)
   {
+    this.regionMoves = regionMoves;
     this.openSystem = openSystem;
     this.buildUnits = buildUnits;
   }
@@ -51,6 +54,20 @@ public partial class MoveToComponentDialogViewModel : RuleCheckedDialogViewModel
     }
 
     openSystem.MoveBuildUnits(buildUnits, toComponentId);
+  }
+
+  /// <inheritdoc />
+  protected override async Task<bool> IsReadyToAccept()
+  {
+    if (regionMoves is null || SelectedResult?.Item.ItemId is not ItemId toComponentId)
+    {
+      return true;
+    }
+
+    List<CodeBoxRef> nodes = buildUnits
+      .Select(buildUnit => CodeBoxRef.ForOwner(CodeOwnerRef.ForBuildUnit(buildUnit.ComponentId, buildUnit.Id)))
+      .ToList();
+    return await regionMoves.ConfirmDrops(nodes, CodeBoxRef.ForOwner(CodeOwnerRef.ForComponent(toComponentId)));
   }
 
   partial void OnSearchTextChanged(string value) => RefreshResults();

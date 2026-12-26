@@ -30,7 +30,8 @@ public static class CodeMapMapper
       request.Grouping,
       request.ShowsExternalPackages,
       request.ShowsOtherBuildUnits,
-      collapsed);
+      collapsed,
+      request.ShowsRegions);
   }
 
   /// <summary>
@@ -90,6 +91,11 @@ public static class CodeMapMapper
   /// <summary>A level an Api ref names, in Core's terms.</summary>
   public static CodeScope ToDomain(CodeScopeRef scope)
   {
+    if (scope.IsWorld)
+    {
+      return CodeScope.ForWorld();
+    }
+
     if (scope.Box is CodeBoxRef box)
     {
       return CodeScope.ForBox(ToDomain(box));
@@ -105,6 +111,11 @@ public static class CodeMapMapper
 
   private static CodeScopeRef ToRef(CodeScope scope)
   {
+    if (scope.IsWorld)
+    {
+      return CodeScopeRef.ForWorld();
+    }
+
     if (scope.Box is not null)
     {
       return CodeScopeRef.ForBox(ToRef(scope.Box));
@@ -157,7 +168,19 @@ public static class CodeMapMapper
       PlanStatus: PlanMapper.ToDto(box.PlanStatus),
       HasFlow: box.HasFlow,
       DiffMarks: diffMarks,
-      HasLeftOutNeighbors: hasLeftOutNeighbors);
+      HasLeftOutNeighbors: hasLeftOutNeighbors,
+      Region: ToDto(box.Region));
+  }
+
+  private static RegionLookDto? ToDto(RegionLook? look)
+  {
+    if (look is null)
+    {
+      return null;
+    }
+
+    RegionArrangementDto arrangement = look.Arrangement is null ? new RegionArrangementDto() : RegionMapper.ToDto(look.Arrangement);
+    return new RegionLookDto(look.Shape, look.IsHollow, look.Color, arrangement, look.SubRegionOrder, look.MiddleRegionId);
   }
 
   private static BaseTypesDto? ToDto(CodeBaseTypes? baseTypes)

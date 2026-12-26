@@ -359,7 +359,7 @@ public class WorldLevelViewModelTests
     level.Selection.Replace(level.Boxes[1]);
 
     // Then
-    string[] expected = { MapText.EditExternalSystem, MapText.RenameExternalSystem, MapText.Hide, MapText.ShowConnectionsTo, MapText.ShowConnectionsFrom, MapText.RemoveExternalSystem };
+    string[] expected = { MapText.EditExternalSystem, MapText.RenameExternalSystem, MapText.Hide, MapText.ShowConnectionsTo, MapText.ShowConnectionsFrom, MapText.RemoveExternalSystem, MapText.MoveToRegion };
     Assert.Equal(expected, level.BoxMenuItems.Select(item => item.Header));
   }
 
@@ -657,5 +657,65 @@ public class WorldLevelViewModelTests
 
     // Then
     Assert.False(level.ExpandDiffsCommand.CanExecute(null));
+  }
+
+  [Fact]
+  public void Boxes_WithRegions_ComeFromTheCodeMap()
+  {
+    // Given
+    FakeOpenSystem openSystem = NewOpenSystemWithExternalSystems();
+    CodeBoxDto shop = RegionBoxes.Box(CodeOwnerRef.ForSystem(ShopId), "Shop");
+    CodeBoxDto payments = RegionBoxes.Box(CodeOwnerRef.ForExternalSystem(PaymentsId), "Payments");
+    CodeBoxDto email = RegionBoxes.Box(CodeOwnerRef.ForExternalSystem(EmailId), "Email");
+    openSystem.ScriptCodeMap(CodeScopeRef.ForWorld(), RegionBoxes.Map(RegionBoxes.Circle("partners", payments), shop, email));
+
+    // When
+    WorldLevelViewModel level = NewLevel(openSystem);
+
+    // Then
+    Assert.Equal(new[] { RegionBoxes.KeyOf("partners"), "shop", "email" }, level.Boxes.Select(box => box.Key));
+    MapBoxViewModel inside = Assert.Single(level.Boxes[0].Children);
+    Assert.Equal(PaymentsId, inside.Id);
+    Assert.Equal(BoxOwnership.External, inside.Ownership);
+  }
+
+  [Fact]
+  public void SelectingARegion_TurnsOffTheSystemCommands()
+  {
+    // Given
+    FakeOpenSystem openSystem = NewOpenSystemWithExternalSystems();
+    openSystem.ScriptCodeMap(CodeScopeRef.ForWorld(), RegionBoxes.Map(RegionBoxes.Circle("partners")));
+    WorldLevelViewModel level = NewLevel(openSystem);
+
+    // When
+    level.Selection.Replace(level.Boxes[0]);
+
+    // Then
+    Assert.False(level.OpenSelectedSystemCommand.CanExecute(null));
+    Assert.False(level.EditExternalSystemCommand.CanExecute(null));
+    Assert.DoesNotContain(level.BoxMenuItems, item => item.Command == level.OpenSelectedSystemCommand);
+  }
+
+  [Fact]
+  public void Lines_WithConnectedRegions_JoinTheirBoxes()
+  {
+    // Given
+    FakeOpenSystem openSystem = FakeOpenSystem.NewSystem();
+    IntegrationRef connection = new IntegrationRef(
+      LinkEndRef.ForRegion(ItemId.Parse("partners")),
+      ItemId.Parse("calling-region"),
+      LinkEndRef.ForRegion(ItemId.Parse("banks")),
+      ItemId.Parse("called-region"),
+      ItemId.Parse("results-in-calls-to"));
+    openSystem.StartWithIntegrations(new IntegrationDto(connection, "results in calls to", false));
+    openSystem.AnswerCodeMap(request => RegionBoxes.ConnectedMap(openSystem, RegionBoxes.Circle("partners"), RegionBoxes.Circle("banks")));
+
+    // When
+    WorldLevelViewModel level = new WorldLevelViewModel(openSystem, new ScriptedDialogService(), () => { }, new MapActivity(new InlineBackgroundRunner()));
+
+    // Then
+    MapLineViewModel line = Assert.Single(level.Lines);
+    Assert.Equal((RegionBoxes.KeyOf("partners"), RegionBoxes.KeyOf("banks")), (line.SourceKey, line.TargetKey));
+    Assert.Equal(connection, line.Link);
   }
 }

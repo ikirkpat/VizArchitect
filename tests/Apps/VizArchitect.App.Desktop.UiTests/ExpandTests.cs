@@ -183,6 +183,75 @@ public class ExpandTests
     Assert.True(spot.Value.Bottom <= save.Top);
   }
 
+  [AvaloniaFact]
+  public void CollapsingARegion_HidesItsNodesInThatWindowOnly()
+  {
+    // Given
+    MainWindow window = MapWindowDriver.ShowShopWithOrdersAndBilling(out MainWindowViewModel viewModel);
+    FakeOpenSystem openSystem = (FakeOpenSystem)viewModel.Map!.OpenSystem;
+    openSystem.AddRegion(ItemId.Parse("domain"), "Domain", null, RegionShape.Circle, false, null, null, null, CodeScopeRef.ForSystem(), null);
+    openSystem.AnswerCodeMap(DomainRegionFor);
+    viewModel.Session.OpenWindow(viewModel, MapPlace.SystemLevel);
+    viewModel.Map.Level.Refresh();
+    Dispatcher.UIThread.RunJobs();
+    MainWindow other = Assert.Single(window.OpenedWindows);
+    other.UpdateLayout();
+    MapCanvas canvas = MapWindowDriver.CanvasOf(window);
+    MapCanvas otherCanvas = MapWindowDriver.CanvasOf(other);
+    string domain = RegionBoxes.KeyOf("domain");
+    double openWidth = canvas.LaidOutBoxes[domain].Width;
+
+    // When
+    ClickAt(window, canvas, canvas.ToggleSpotOf(domain)!.Value.Center);
+    ((MainWindowViewModel)other.DataContext!).Map!.Level.Refresh();
+    Dispatcher.UIThread.RunJobs();
+    bool isHidden = !canvas.LaidOutBoxes.ContainsKey(MapWindowDriver.OrdersId.Value);
+    bool isShownInTheOther = otherCanvas.LaidOutBoxes.ContainsKey(MapWindowDriver.OrdersId.Value);
+    double closedWidth = canvas.LaidOutBoxes[domain].Width;
+    ClickAt(window, canvas, canvas.ToggleSpotOf(domain)!.Value.Center);
+
+    // Then
+    Assert.True(isHidden);
+    Assert.True(isShownInTheOther);
+    Assert.True(closedWidth < openWidth);
+    Assert.True(canvas.LaidOutBoxes[domain].Contains(canvas.LaidOutBoxes[MapWindowDriver.OrdersId.Value]));
+  }
+
+  [AvaloniaFact]
+  public void CollapsingARegion_FromItsMenu_LeavesOnlyItsAnchorToDrag()
+  {
+    // Given
+    MainWindow window = MapWindowDriver.ShowShopWithOrdersAndBilling(out MainWindowViewModel viewModel);
+    FakeOpenSystem openSystem = (FakeOpenSystem)viewModel.Map!.OpenSystem;
+    openSystem.AddRegion(ItemId.Parse("domain"), "Domain", null, RegionShape.Circle, false, null, null, null, CodeScopeRef.ForSystem(), null);
+    openSystem.AnswerCodeMap(DomainRegionFor);
+    viewModel.Map.Level.Refresh();
+    Dispatcher.UIThread.RunJobs();
+    MapCanvas canvas = MapWindowDriver.CanvasOf(window);
+    string domain = RegionBoxes.KeyOf("domain");
+    viewModel.Map.Level.Selection.Replace(viewModel.Map.Level.Boxes.Single(box => box.Key == domain));
+
+    // When
+    viewModel.Map.Level.BoxMenuItems.Single(item => item.Header == MapText.Collapse).Command.Execute(null);
+    Dispatcher.UIThread.RunJobs();
+    Rect closed = canvas.LaidOutBoxes[domain];
+    Point edge = new Point(closed.Right, closed.Center.Y);
+    DragFrom(window, canvas, canvas.Viewport.ToScreenPoint(edge), new Vector(60, 0));
+
+    // Then
+    Assert.Contains(viewModel.Map.Level.BoxMenuItems, item => item.Header == MapText.Expand);
+    Assert.NotNull(canvas.AnchorSpotOf(domain));
+    Assert.DoesNotContain(openSystem.Arrangements.SelectMany(places => places), place => place.Arrangement.Width is not null);
+  }
+
+  private static CodeMapDto DomainRegionFor(CodeMapRequest request)
+  {
+    bool isClosed = request.Collapsed?.Any(box => box.Owner.RegionId is not null) == true;
+    CodeBoxDto orders = RegionBoxes.Box(CodeOwnerRef.ForComponent(MapWindowDriver.OrdersId), "Orders");
+    CodeBoxDto domain = isClosed ? RegionBoxes.Circle("domain") : RegionBoxes.Circle("domain", orders);
+    return RegionBoxes.Map(domain with { IsExpanded = !isClosed });
+  }
+
   private static void DragFrom(MainWindow window, MapCanvas canvas, Point canvasPoint, Vector distance)
   {
     Point start = canvas.TranslatePoint(canvasPoint, window)!.Value;

@@ -238,12 +238,17 @@ public sealed class LinkCommands
     return new LinkTargetsOutput(outputs);
   }
 
-  // Core names each target by ID: a build unit in the source's component, or a system.
+  // Core names each target by ID: a build unit in the source's component, a region, or a system.
   private static LinkEndRef TargetEndOf(LinkEndRef source, ItemId targetId, ItemId systemId)
   {
     if (source.Kind == ItemKind.BuildUnit)
     {
       return LinkEndRef.ForBuildUnit(source.ComponentId!, targetId);
+    }
+
+    if (source.Kind == ItemKind.Region)
+    {
+      return LinkEndRef.ForRegion(targetId);
     }
 
     if (targetId == systemId)
@@ -271,6 +276,11 @@ public sealed class LinkCommands
 
   private static bool IsInBox(LinkEndRef end, CodeBoxRef box)
   {
+    if (box.Owner.RegionId is ItemId regionId)
+    {
+      return end == LinkEndRef.ForRegion(regionId);
+    }
+
     if (box.Owner.BuildUnit is BuildUnitRef buildUnit && box.Key is null)
     {
       bool isTheBuildUnit = end.Kind == ItemKind.BuildUnit && end.ComponentId == buildUnit.ComponentId && end.Id == buildUnit.Id;

@@ -1,3 +1,4 @@
+using VizArchitect.App.Desktop.Tests.Fakes;
 using VizArchitect.App.Desktop.Map;
 using VizArchitect.App.Desktop.ViewModels;
 using VizArchitect.Core.Api;
@@ -126,5 +127,21 @@ public class BoxFoldingTests
   {
     CodeBoxRef box = CodeBoxRef.ForOwner(CodeOwnerRef.ForPackageGroup(ItemId.Parse(id)));
     return new CodeBoxDto(box, id, "«package group»", null, CodeOwnership.External, true, true, true, new[] { package }, null, null, false);
+  }
+
+  [Fact]
+  public void FoldedKeys_ARegionWithOneOpenBox_DoesNotFold()
+  {
+    // Given
+    CodeOwnerRef api = CodeOwnerRef.ForBuildUnit(ItemId.Parse("orders"), ItemId.Parse("api"));
+    CodeBoxDto type = RegionBoxes.Box(api, "Order") with { Ref = CodeBoxRef.ForNode(api, CodeKey.Parse("T:Shop.Order")) };
+    CodeBoxDto open = RegionBoxes.Box(api, "Api", type) with { CanExpand = true, IsExpanded = true };
+    MapBoxViewModel region = MapBoxViewModel.ForCode(RegionBoxes.Circle("domain", open));
+
+    // When
+    IReadOnlySet<string> folded = BoxFolding.FoldedKeys(new[] { region }, new HashSet<string>());
+
+    // Then
+    Assert.Empty(folded);
   }
 }

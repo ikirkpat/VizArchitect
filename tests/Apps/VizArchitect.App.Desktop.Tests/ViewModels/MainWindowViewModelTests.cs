@@ -191,6 +191,33 @@ public class MainWindowViewModelTests
   }
 
   [Fact]
+  public async Task ToggleRegions_WorksWhileReadOnlyAndIsNeverUnsavedWork()
+  {
+    // Given
+    ScriptedDialogService dialogs = new ScriptedDialogService();
+    FakeSystemSessions sessions = new FakeSystemSessions();
+    AppSessionViewModel viewModel = AppSessionViewModelTests.NewViewModel(dialogs, sessions);
+    bool canToggleBeforeOpen = viewModel.Primary.ToggleRegionsCommand.CanExecute(null);
+    await AppSessionViewModelTests.CreateSystem(viewModel, dialogs);
+    bool isShownAtFirst = viewModel.Primary.IsShowingRegions;
+    IOpenSystem openSystem = viewModel.Primary.Map!.OpenSystem;
+    sessions.Created[0].LockBy(EditLockHolder.Desktop, DateTimeOffset.Now);
+    bool hadUnsavedWork = openSystem.HasUnsavedChanges;
+    bool canToggleWhileReadOnly = viewModel.Primary.ToggleRegionsCommand.CanExecute(null);
+
+    // When
+    viewModel.Primary.ToggleRegionsCommand.Execute(null);
+
+    // Then
+    Assert.False(canToggleBeforeOpen);
+    Assert.True(isShownAtFirst);
+    Assert.True(canToggleWhileReadOnly);
+    Assert.False(viewModel.Primary.IsShowingRegions);
+    Assert.False(viewModel.Primary.Map!.IsShowingRegions);
+    Assert.Equal(hadUnsavedWork, openSystem.HasUnsavedChanges);
+  }
+
+  [Fact]
   public async Task ShowPlatformLibraries_TogglesIt()
   {
     // Given

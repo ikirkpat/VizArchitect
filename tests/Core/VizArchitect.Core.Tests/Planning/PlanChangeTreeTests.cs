@@ -214,4 +214,27 @@ public class PlanChangeTreeTests
     Assert.Empty(group.Children);
     Assert.Contains(root.Children, node => node.Item == PlanItemRef.ForPackageMembership("Dapper"));
   }
+
+  [Fact]
+  public void Build_ListsPlacementsUnderTheirRegion()
+  {
+    // Given
+    PlanItemRef orders = PlanItemRef.ForRegionPlacement(RegionPlans.Orders);
+    PlanItemRef billing = PlanItemRef.ForRegionPlacement(RegionPlans.Billing);
+    PlanEntry takenOut = PlanEntry.For(orders, PlanEntryChange.Changed, Fields((PlanFields.RegionId, null)));
+    PlanEntry placed = PlanEntry.For(billing, PlanEntryChange.Changed, Fields((PlanFields.RegionId, "first")));
+    PlannedSystem planned = OverlayMerge.Build(RegionPlans.Shop(), PlanWith(takenOut, placed));
+
+    // When
+    PlanChangeNode root = Assert.Single(planned.ChangeTree());
+
+    // Then
+    PlanChangeNode domain = Assert.Single(root.Children);
+    Assert.Equal((PlanItemRef.ForRegion(RegionPlans.DomainId), "Domain", "«region»"), (domain.Item, domain.Name, domain.KindLabel));
+    PlanChangeNode first = Assert.Single(domain.Children, node => node.Item == PlanItemRef.ForRegion(RegionPlans.FirstId));
+    PlanChangeNode billingNode = Assert.Single(first.Children);
+    Assert.Equal((billing, "Billing", "«component»"), (billingNode.Item, billingNode.Name, billingNode.KindLabel));
+    PlanChangeNode ordersNode = Assert.Single(domain.Children, node => node.Item == orders);
+    Assert.Equal("taken out of Domain", ordersNode.What);
+  }
 }

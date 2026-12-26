@@ -546,4 +546,42 @@ public class OverlayMergeTests
     system.SetExternalPackages(names.Select(name => new ExternalPackage(name, "1.0.0", false, Array.Empty<CodeNode>())));
     return system;
   }
+
+  [Fact]
+  public void Merge_AddsRegionsBeforeTheirPlacements()
+  {
+    // Given
+    PlanEntry placed = PlanEntry.For(PlanItemRef.ForRegionPlacement(RegionPlans.Billing), PlanEntryChange.Changed, Fields((PlanFields.RegionId, "ports")));
+    PlanEntry nested = PlanEntry.For(PlanItemRef.ForRegion(ItemId.Parse("ports")), PlanEntryChange.Added, Fields((PlanFields.Name, "Ports"), (PlanFields.Color, "#A8DDB5"), (PlanFields.Parent, "outside")));
+    PlanEntry around = PlanEntry.For(PlanItemRef.ForRegion(ItemId.Parse("outside")), PlanEntryChange.Added, Fields((PlanFields.Name, "Outside"), (PlanFields.Color, "#A8DDB5")));
+
+    // When
+    PlannedSystem planned = OverlayMerge.Build(RegionPlans.Shop(), PlanWith(placed, nested, around));
+
+    // Then
+    Assert.Empty(planned.Flags);
+    Region ports = planned.Shown.RegionWithId(ItemId.Parse("ports"));
+    Assert.Equal(new[] { RegionPlans.Billing }, ports.Nodes);
+    Assert.Equal(ItemId.Parse("outside"), ports.ParentId);
+  }
+
+  [Fact]
+  public void Merge_AChangeToARegionOrNodeThatsGone_IsFlaggedAndLeftOut()
+  {
+    // Given
+    PlanEntry goneRegion = PlanEntry.For(PlanItemRef.ForRegion(ItemId.Parse("gone")), PlanEntryChange.Changed, Fields((PlanFields.Name, "Gone")));
+    PlanEntry goneParent = PlanEntry.For(PlanItemRef.ForRegion(RegionPlans.UiId), PlanEntryChange.Changed, Fields((PlanFields.Parent, "gone")));
+    PlanEntry goneNode = PlanEntry.For(PlanItemRef.ForRegionPlacement(PlacedNode.ForComponent(ItemId.Parse("gone"))), PlanEntryChange.Changed, Fields((PlanFields.RegionId, "ui")));
+    PlanEntry fits = PlanEntry.For(PlanItemRef.ForRegionPlacement(RegionPlans.Orders), PlanEntryChange.Changed, Fields((PlanFields.RegionId, "ui")));
+
+    // When
+    PlannedSystem planned = OverlayMerge.Build(RegionPlans.Shop(), PlanWith(goneRegion, goneParent, goneNode, fits));
+
+    // Then
+    Assert.Equal(new[] { goneRegion, goneParent, goneNode }, planned.Flags.Select(flag => flag.Entry));
+    Assert.All(planned.Flags, flag => Assert.Contains("gone", flag.Reason));
+    Region ui = planned.Shown.RegionWithId(RegionPlans.UiId);
+    Assert.Null(ui.ParentId);
+    Assert.Equal(new[] { RegionPlans.Orders }, ui.Nodes);
+  }
 }

@@ -113,4 +113,28 @@ public class IntegrationChangeTests
     system.AddBuildUnit(OrdersId, DomainId, "Domain", null, null);
     return system;
   }
+
+  [Fact]
+  public void AddIntegration_BetweenRegions_WritesTheSourceRegionsFile()
+  {
+    // Given
+    ItemId uiId = ItemId.Parse("ui");
+    SoftwareSystem system = new SoftwareSystem(ShopId, "Shop", null);
+    system.AddRegion(new Region(uiId, "UI", RegionColor.Parse("#F8BBD0"), MapLevelKey.ForSystem()) { Shape = RegionShape.Circle });
+    system.AddRegion(new Region(DomainId, "Domain", RegionColor.Parse("#F8BBD0"), MapLevelKey.ForSystem()) { Shape = RegionShape.Circle });
+    Integration link = new Integration(
+      LinkEnd.ForRegion(uiId),
+      IntegrationCatalog.DependentRegionId,
+      LinkEnd.ForRegion(DomainId),
+      IntegrationCatalog.NeededRegionId,
+      IntegrationCatalog.DependsOnId);
+    AddIntegrationChange change = new AddIntegrationChange(link);
+
+    // When
+    change.ApplyTo(system);
+
+    // Then
+    Assert.Equal(link, Assert.Single(system.Integrations));
+    Assert.Equal(new[] { ItemRef.ForRegion(uiId) }, change.FilesToWrite);
+  }
 }

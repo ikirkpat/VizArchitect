@@ -26,6 +26,7 @@ namespace VizArchitect.Core.CodeMaps;
 /// <param name="HasFlow">Whether it is one of the system's members with a method flow to scope into.</param>
 /// <param name="Description">For a code node's box, the node's description; otherwise null.</param>
 /// <param name="Details">For a code node's box, the node's details by field name; otherwise null.</param>
+/// <param name="Region">For a region's box, how it's drawn; otherwise null.</param>
 public sealed record CodeMapBox(
   CodeBoxKey Key,
   string Name,
@@ -43,4 +44,5 @@ public sealed record CodeMapBox(
   PlanStatusSet? PlanStatus = null,
   bool HasFlow = false,
   string? Description = null,
-  IReadOnlyDictionary<string, string>? Details = null);
+  IReadOnlyDictionary<string, string>? Details = null,
+  RegionLook? Region = null);

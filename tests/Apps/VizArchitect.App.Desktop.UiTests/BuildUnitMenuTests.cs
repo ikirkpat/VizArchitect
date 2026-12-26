@@ -41,7 +41,7 @@ public class BuildUnitMenuTests
     // Then
     Assert.True(canvas.BoxMenu.IsOpen);
     Assert.Equal("api", canvas.Level!.Selection.SingleBox?.Key);
-    Assert.Equal(new object?[] { MapText.Open, MapText.OpenInNewTab, MapText.SplitToNewWindow, MapText.EditBuildUnit, MapText.RenameBuildUnit, MapText.EditCode, MapText.GenerateCode, MapText.Expand, MapText.Hide, MapText.HideEverythingElse, MapText.ShowConnectionsTo, MapText.ShowConnectionsFrom, MapText.MoveToComponent, MapText.RemoveBuildUnit }, headers);
+    Assert.Equal(new object?[] { MapText.Open, MapText.OpenInNewTab, MapText.SplitToNewWindow, MapText.EditBuildUnit, MapText.RenameBuildUnit, MapText.EditCode, MapText.GenerateCode, MapText.Expand, MapText.Hide, MapText.HideEverythingElse, MapText.ShowConnectionsTo, MapText.ShowConnectionsFrom, MapText.MoveToComponent, MapText.RemoveBuildUnit, MapText.MoveToRegion }, headers);
   }
 
   [AvaloniaFact]

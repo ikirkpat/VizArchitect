@@ -21,6 +21,20 @@ public class PlanItemRefsTests
   }
 
   [Fact]
+  public void OfCodeBox_ARegionBox_IsTheRegion()
+  {
+    // Given
+    ItemId domainId = ItemId.Parse("domain");
+    CodeBoxRef box = CodeBoxRef.ForOwner(CodeOwnerRef.ForRegion(domainId));
+
+    // When
+    PlanItemRef item = PlanItemRefs.OfCodeBox(box, null);
+
+    // Then
+    Assert.Equal(PlanItemRef.ForRegion(domainId), item);
+  }
+
+  [Fact]
   public void NoteTargetOf_Box_GivesTheItemTheLevelNamesItBy()
   {
     // Given

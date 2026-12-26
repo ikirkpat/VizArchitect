@@ -12,7 +12,7 @@ namespace VizArchitect.Core.Planning;
 /// state's values drops the change. An edit to a method flow that makes its member start or stop
 /// using another member also adds or removes the "calls" link between them.
 /// </summary>
-public static class PlanEditor
+public static partial class PlanEditor
 {
   /// <summary>The reason an edit to an item the plan removes is refused.</summary>
   public const string RemovedItemReason = "The plan removes this. Revert the removal to change it.";
@@ -33,6 +33,7 @@ public static class PlanEditor
     SoftwareSystem actual,
     PlannedSystem planned)
   {
+    edit = WithRegionsAsActual(edit, planned);
     PlanItemRef key = planned.ActualPlaceOf(edit.Item);
     PlanEntry? existing = entries.FirstOrDefault(entry => entry.Item == key);
     List<PlanEntry> others = entries.Where(entry => !ReferenceEquals(entry, existing)).ToList();
@@ -129,7 +130,7 @@ public static class PlanEditor
 
     // An item the actual state doesn't have keeps every field, and the merge flags it.
     IReadOnlyDictionary<string, string?>? actualFields = PlanEntry.For(key, PlanEntryChange.Changed, NoFields).FieldsIn(actual, key);
-    Dictionary<string, string?> differing = fields
+    Dictionary<string, string?> differing = WithClearedArrangements(fields, actualFields)
       .Where(field => actualFields is null || DiffersFromActual(field.Key, field.Value, actualFields))
       .ToDictionary(field => field.Key, field => field.Value);
     if (differing.Count > 0)
@@ -140,7 +141,8 @@ public static class PlanEditor
     return others;
   }
 
-  // A detail the actual item doesn't have is the same as an empty one, so clearing it is no change.
+  // A detail or part of an arrangement the actual item doesn't have is the same as an empty one, so
+  // clearing it is no change.
   private static bool DiffersFromActual(string field, string? value, IReadOnlyDictionary<string, string?> actualFields)
   {
     if (actualFields.TryGetValue(field, out string? actualValue))
@@ -148,8 +150,9 @@ public static class PlanEditor
       return actualValue != value;
     }
 
-    bool isDetail = field.StartsWith(PlanFields.DetailPrefix, StringComparison.Ordinal);
-    return !isDetail || value is not null;
+    bool isOptional = field.StartsWith(PlanFields.DetailPrefix, StringComparison.Ordinal)
+      || field.StartsWith(PlanFields.ArrangementPrefix, StringComparison.Ordinal);
+    return !isOptional || value is not null;
   }
 
   // An added item's ID is its key, so a new ID re-keys it and every entry inside it, and so does a
@@ -171,6 +174,7 @@ public static class PlanEditor
     List<PlanEntry> folded = others
       .Select(entry => entry with { Item = entry.Item.Rekeyed(key, newKey) })
       .Select(entry => WithCodeParentRekeyed(entry, key, newKey))
+      .Select(entry => entry.WithItemsNamed(item => item.Rekeyed(key, newKey)))
       .ToList();
     folded.Add(PlanEntry.For(newKey, PlanEntryChange.Added, WithoutId(fields)));
     return folded;
@@ -180,10 +184,11 @@ public static class PlanEditor
   {
     if (existing?.Change == PlanEntryChange.Added)
     {
-      return others
+      List<PlanEntry> kept = others
         .Where(entry => !entry.Item.IsUnder(key) && !IsCodeInside(entry, key, others))
         .Where(entry => key.Kind != ItemKind.PackageGroup || !IsMembershipOf(entry, key.Id!.Value))
         .ToList();
+      return WithoutPlacementsOf(others.Except(kept).ToList(), kept);
     }
 
     others.Add(PlanEntry.For(key, PlanEntryChange.Removed, NoFields));

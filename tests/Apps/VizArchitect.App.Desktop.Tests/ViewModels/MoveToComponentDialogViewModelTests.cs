@@ -1,3 +1,4 @@
+using VizArchitect.App.Desktop.Tests.Fakes;
 using VizArchitect.App.Desktop.Text;
 using VizArchitect.App.Desktop.ViewModels;
 using VizArchitect.App.Fakes;
@@ -64,6 +65,29 @@ public class MoveToComponentDialogViewModelTests
     BuildUnitMove move = Assert.Single(openSystem.BuildUnitMoves);
     Assert.Equal(new[] { Api, web }, move.BuildUnits);
     Assert.Equal(BillingId, move.ToComponentId);
+  }
+
+  [Fact]
+  public async Task Confirm_ThatWouldTakeABuildUnitOutOfItsRegion_AsksAndCancelStaysOpen()
+  {
+    // Given
+    FakeOpenSystem openSystem = FakeOpenSystem.NewSystem();
+    openSystem.ScriptFind(Component("Billing", BillingId));
+    CodeBoxRef api = CodeBoxRef.ForOwner(CodeOwnerRef.ForBuildUnit(Api.ComponentId, Api.Id));
+    openSystem.PlacementsDropped = new[] { new PlacementDto(api, "Api", "", ItemId.Parse("domain"), "Domain", true) };
+    ScriptedDialogService dialogs = new ScriptedDialogService();
+    dialogs.AnswerConfirm(false);
+    RegionMoves regionMoves = new RegionMoves(openSystem, dialogs, new MapActivity(new InlineBackgroundRunner()));
+    MoveToComponentDialogViewModel dialog = new MoveToComponentDialogViewModel(openSystem, new[] { Api }, regionMoves);
+    dialog.SearchText = "bill";
+
+    // When
+    bool isClosed = await dialog.Confirm();
+
+    // Then
+    Assert.False(isClosed);
+    Assert.Single(dialogs.ConfirmQuestionsAsked);
+    Assert.Empty(openSystem.BuildUnitMoves);
   }
 
   [Fact]

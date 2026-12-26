@@ -159,7 +159,7 @@ public static class CliText
 
   /// <summary>The shape of <c>map show</c>'s result.</summary>
   public const string MapShowResult =
-    "{ scope, path: [{ name, scope }], boxes: [{ key, kind, name, ownership, canOpen, isOpen, children: [...], code?: { file?, path?, line?, problem? }, hasLeftOutNeighbors? }], lines: [{ from, to, pattern?, count, isRollUp, breakdown: [{ pattern, count, below: [...] }], mismatch?, isMissingReference }] }";
+    "{ scope, path: [{ name, scope }], boxes: [{ key, kind, name, ownership, canOpen, isOpen, children: [...], code?: { file?, path?, line?, problem? }, hasLeftOutNeighbors?, region?: { shape?, hollow, color, middle?, order?, share?, x?, y?, rotation?, width?, height?, middleWidth?, middleHeight? } }], lines: [{ from, to, pattern?, count, isRollUp, breakdown: [{ pattern, count, below: [...] }], mismatch?, isMissingReference }] }";
 
   /// <summary>Describes <c>map show --scope</c>.</summary>
   public const string MapScopeOption = "The level to show: " + ScopeForms;
@@ -224,11 +224,11 @@ public static class CliText
 
   /// <summary>How a scope is written.</summary>
   public const string ScopeForms =
-    "system, component:<id>, build-unit:<component>/<id>, package:<name>@<version> or node:<build-unit or package>#<code key>.";
+    "world, system, component:<id>, build-unit:<component>/<id>, package:<name>@<version>, region:<id> or node:<build-unit or package>#<code key>.";
 
   /// <summary>How a link end is written.</summary>
   public const string LinkEndForms =
-    "system, external-system:<id>, build-unit:<component>/<id>, or a type or member written node:<build-unit or package>#<code key> (in a plan).";
+    "system, external-system:<id>, region:<id>, build-unit:<component>/<id>, or a type or member written node:<build-unit or package>#<code key> (in a plan).";
 
   /// <summary>Describes <c>system edit</c>.</summary>
   public const string SystemEditCommand =
@@ -334,6 +334,10 @@ public static class CliText
   public const string BuildUnitResult =
     "{ buildUnit: { componentId, id, name, description?, codePath?, languageAdapter?, lastGeneratedAt?, codeProblem? } }";
 
+  /// <summary>The result of <c>build-unit move</c>.</summary>
+  public const string BuildUnitMovedResult =
+    "{ buildUnit: { componentId, id, name, description?, codePath?, languageAdapter?, lastGeneratedAt?, codeProblem? }, " + DroppedPlacementsOfResult + " }";
+
   /// <summary>Describes a build unit's component argument.</summary>
   public const string ComponentArgument = "The ID of the component holding the build unit.";
 
@@ -413,6 +417,9 @@ public static class CliText
   /// <summary>The result of <c>package-group add</c>.</summary>
   public const string PackageGroupsResult = "{ packageGroup: { id, name, description?, packages } }";
 
+  /// <summary>The result of <c>package-group join</c>.</summary>
+  public const string PackageGroupsJoinedResult = "{ packageGroup: { id, name, description?, packages }, " + DroppedPlacementsOfResult + " }";
+
   /// <summary>What this result field means.</summary>
   public const string PackageGroupsField = "The package group as it is now.";
 
@@ -445,6 +452,251 @@ public static class CliText
 
   /// <summary>The message when no package group has the ID asked for.</summary>
   public const string PackageGroupsNoGroupFormat = "There's no package group with the ID \"{0}\".";
+
+  /// <summary>Describes the <c>region</c> command group.</summary>
+  public const string RegionsGroup = "Regions: named, colored areas of the map that hold nodes and other regions.";
+
+  /// <summary>Describes <c>region list</c>.</summary>
+  public const string RegionsListCommand = "List every region, with what's in it and how it's arranged.";
+
+  /// <summary>Describes <c>region show</c>.</summary>
+  public const string RegionsShowCommand = "Show one region, with what's in it and how it's arranged.";
+
+  /// <summary>Describes <c>region add</c>.</summary>
+  public const string RegionsAddCommand = "Add an empty region, and save. The map's layout places it.";
+
+  /// <summary>The shape of one region in an answer.</summary>
+  private const string RegionShapeOfResult =
+    "{ id, name, description?, shape?, hollow, color, parent?, isSubRegion, surroundedBy?, middle?, regions, nodes: [{ box, name, isOnThisMachine }], levels: [{ level, x?, y?, rotation?, width?, height?, middleWidth?, middleHeight?, order?, share? }], links }";
+
+  /// <summary>The result of <c>region list</c>.</summary>
+  public const string RegionsListResult = "{ regions: [" + RegionShapeOfResult + "] }";
+
+  /// <summary>The result of the <c>region</c> commands that print one region.</summary>
+  public const string RegionsResult = "{ region: " + RegionShapeOfResult + " }";
+
+  // The nodes a move took out of their regions, as every move prints them.
+  private const string DroppedPlacementsOfResult = "droppedPlacements: [{ box, name, region }]";
+
+  /// <summary>The result of the <c>region</c> commands that may drop something.</summary>
+  public const string RegionsChangedResult =
+    "{ region: " + RegionShapeOfResult + ", dropped: { placements: [{ box, name, region }], links, surroundings: [{ outer, inner }] } }";
+
+  /// <summary>Describes <c>region place</c>.</summary>
+  public const string RegionsPlaceCommand = "Put nodes or regions in a region, out of any they were in, and save.";
+
+  /// <summary>Describes <c>region take-out</c>.</summary>
+  public const string RegionsTakeOutCommand = "Take nodes or regions out of the regions they're in, and save.";
+
+  /// <summary>Describes the boxes of <c>region place</c> and <c>region take-out</c>.</summary>
+  public const string RegionsBoxesArgument =
+    "What to move: component:<id>, external-system:<id>, build-unit:<component>/<id>, package:<name>@<version>, region:<id> or node:<build-unit or package>#<code key>.";
+
+  /// <summary>What this result field means.</summary>
+  public const string DroppedField = "What the change dropped along the way.";
+
+  /// <summary>What this result field means.</summary>
+  public const string DroppedPlacementsField = "The nodes that left their own regions, since they're now inside something that's in one.";
+
+  /// <summary>What this result field means.</summary>
+  public const string DroppedPlacementRegionField = "The ID of the region it was in.";
+
+  /// <summary>What this result field means.</summary>
+  public const string DroppedLinksField = "The connections removed, since a region can't be connected to one it's in; as link list prints them.";
+
+  /// <summary>What this result field means.</summary>
+  public const string DroppedSurroundingsField = "The regions that left another's hollow middle.";
+
+  /// <summary>What this result field means.</summary>
+  public const string DroppedSurroundingOuterField = "The ID of the region that was around it.";
+
+  /// <summary>What this result field means.</summary>
+  public const string DroppedSurroundingInnerField = "The ID of the region that left the middle.";
+
+  /// <summary>The result of <c>region remove</c>.</summary>
+  public const string RegionsRemovedResult = "{ removedRegions: [id], removedLinks: [link] }";
+
+  /// <summary>What this result field means.</summary>
+  public const string RemovedRegionsField = "The IDs of the regions removed: the one asked for, then those nested in it.";
+
+  /// <summary>What this result field means.</summary>
+  public const string RemovedLinksField = "The connections removed with them, as link list prints them.";
+
+  /// <summary>Describes <c>region edit</c>.</summary>
+  public const string RegionsEditCommand =
+    "Change a region's details, what it's in, or what's around it, and save. What you leave out stays as it is. If any part is refused, nothing is saved.";
+
+  /// <summary>Describes <c>region remove</c>.</summary>
+  public const string RegionsRemoveCommand =
+    "Remove a region, the regions nested in it and their connections, without asking, and save. Their nodes stay in the system, in the region around it if there is one.";
+
+  /// <summary>Describes <c>--shape</c> on <c>region edit</c>.</summary>
+  public const string RegionsEditShapeOption = "Its shape: rectangle, circle, oval, triangle, hexagon or octagon. A sub-region has none of its own.";
+
+  /// <summary>Describes <c>--hollow</c> on <c>region edit</c>.</summary>
+  public const string RegionsEditHollowOption = "Whether it has an empty middle. Making it solid lets go of the region in it.";
+
+  /// <summary>Describes <c>--color</c> on <c>region edit</c>.</summary>
+  public const string RegionsEditColorOption = "Its color, as #RRGGBB.";
+
+  /// <summary>Describes <c>--parent</c> on <c>region edit</c>.</summary>
+  public const string RegionsEditParentOption = "The ID of the region to put it in. Empty takes it out. A sub-region stops being one.";
+
+  /// <summary>Describes <c>--sub-region</c> on <c>region edit</c>.</summary>
+  public const string RegionsEditSubRegionOption =
+    "Make it a part its parent is divided into. Its parent is the one it's in, or --parent. Takes no --shape or --hollow.";
+
+  /// <summary>Describes <c>--middle-of</c> on <c>region edit</c>.</summary>
+  public const string RegionsEditMiddleOfOption = "The ID of the hollow region whose middle it goes in. Empty takes it out. Can't go with --parent.";
+
+  /// <summary>Describes <c>region arrange</c>.</summary>
+  public const string RegionsArrangeCommand =
+    "Move, size or turn a region on one map level, and save. What you leave out stays as it is. Giving a region in a hollow one's middle a position takes it out.";
+
+  /// <summary>Describes <c>region share-equally</c>.</summary>
+  public const string RegionsShareEquallyCommand = "Divide a region equally between the sub-regions a map level shows, and save.";
+
+  /// <summary>Describes <c>--level</c> on <c>region arrange</c> and <c>region share-equally</c>.</summary>
+  public const string RegionsLevelOption = "The map level to change. " + ScopeForms;
+
+  /// <summary>Describes <c>--x</c>.</summary>
+  public const string RegionsXOption = "How far right its center is, from the center of its parent region, if any. Goes with --y.";
+
+  /// <summary>Describes <c>--y</c>.</summary>
+  public const string RegionsYOption = "How far down its center is, from the center of its parent region, if any. Goes with --x.";
+
+  /// <summary>Describes <c>--rotation</c>.</summary>
+  public const string RegionsRotationOption = "How far it's turned clockwise, in degrees.";
+
+  /// <summary>Describes <c>--width</c>.</summary>
+  public const string RegionsWidthOption = "Its width before it's turned. The map draws it bigger when its contents don't fit. Goes with --height.";
+
+  /// <summary>Describes <c>--height</c>.</summary>
+  public const string RegionsHeightOption = "Its height before it's turned. Goes with --width.";
+
+  /// <summary>Describes <c>--middle-width</c>.</summary>
+  public const string RegionsMiddleWidthOption = "The width of its hollow middle, and of the region in it. Goes with --middle-height.";
+
+  /// <summary>Describes <c>--middle-height</c>.</summary>
+  public const string RegionsMiddleHeightOption = "The height of its hollow middle, and of the region in it. Goes with --middle-width.";
+
+  /// <summary>Describes <c>--share</c>.</summary>
+  public const string RegionsShareOption = "The part of its parent a sub-region takes up, more than 0 and at most 1.";
+
+  /// <summary>Describes <c>--after</c>.</summary>
+  public const string RegionsAfterOption = "The ID of the sub-region this one goes after. Empty puts it first.";
+
+  /// <summary>Describes <c>--middle-of</c>.</summary>
+  public const string RegionsMiddleOfOption = "The ID of the hollow region whose middle it goes in. Can't go with --parent.";
+
+  /// <summary>Describes <c>--sub-region</c>.</summary>
+  public const string RegionsSubRegionOption =
+    "Make it a part its parent is divided into, after any others. Needs --parent, and takes no --shape or --hollow.";
+
+  /// <summary>The usage error when only one of two options that go together is given.</summary>
+  public const string OptionsGoTogetherFormat = "{0} and {1} go together.";
+
+  /// <summary>The usage error when two options that don't go together are given.</summary>
+  public const string OptionsDontGoTogetherFormat = "{0} can't go with {1}.";
+
+  /// <summary>The usage error when a sub-region has no parent to divide.</summary>
+  public const string SubRegionNeedsParentReason = "--sub-region needs --parent.";
+
+  /// <summary>The usage error when <c>region arrange</c> is given nothing to change.</summary>
+  public const string NothingToArrangeReason = "Give at least one thing to change, such as --x and --y.";
+
+  /// <summary>Describes <c>--shape</c>.</summary>
+  public const string RegionsShapeOption = "The region's shape: rectangle, circle, oval, triangle, hexagon or octagon. Default: rectangle.";
+
+  /// <summary>Describes <c>--hollow</c>.</summary>
+  public const string RegionsHollowOption = "Give the region an empty middle, where it can surround another region.";
+
+  /// <summary>Describes <c>--color</c>.</summary>
+  public const string RegionsColorOption = "The region's color, as #RRGGBB. Default: a pastel no region on the level uses.";
+
+  /// <summary>Describes <c>--parent</c> on the <c>region</c> commands.</summary>
+  public const string RegionsParentOption = "The ID of the region to put it in.";
+
+  /// <summary>Describes <c>region add --level</c>.</summary>
+  public const string RegionsAddLevelOption = "The map level the region is made on. Default: system. " + ScopeForms;
+
+  /// <summary>The message when no region has the ID asked for.</summary>
+  public const string RegionsNoRegionFormat = "There's no region with the ID \"{0}\".";
+
+  /// <summary>What this result field means.</summary>
+  public const string RegionsListField = "Every region, in the order they were added.";
+
+  /// <summary>What this result field means.</summary>
+  public const string RegionsField = "The region as it is now.";
+
+  /// <summary>What this result field means.</summary>
+  public const string RegionShapeField = "Its shape: rectangle, circle, oval, triangle, hexagon or octagon. Left out for a sub-region, which is shaped by its parent.";
+
+  /// <summary>What this result field means.</summary>
+  public const string RegionHollowField = "Whether it has an empty middle, where it can surround another region.";
+
+  /// <summary>What this result field means.</summary>
+  public const string RegionColorField = "Its color, as #RRGGBB.";
+
+  /// <summary>What this result field means.</summary>
+  public const string RegionParentField = "The ID of the region it's in, if any.";
+
+  /// <summary>What this result field means.</summary>
+  public const string RegionIsSubRegionField = "Whether it's a part its parent is divided into.";
+
+  /// <summary>What this result field means.</summary>
+  public const string RegionSurroundedByField = "The ID of the region right around it, if any.";
+
+  /// <summary>What this result field means.</summary>
+  public const string RegionMiddleField = "The ID of the region it surrounds, if any.";
+
+  /// <summary>What this result field means.</summary>
+  public const string RegionRegionsField = "The IDs of the regions right inside it.";
+
+  /// <summary>What this result field means.</summary>
+  public const string RegionNodesField = "The nodes placed in it, in the order they were placed.";
+
+  /// <summary>What this result field means.</summary>
+  public const string RegionNodeBoxField = "The node, as map show --open takes it.";
+
+  /// <summary>What this result field means.</summary>
+  public const string RegionNodeIsOnThisMachineField = "Whether the node was found; a code item isn't until its code is read on this machine.";
+
+  /// <summary>What this result field means.</summary>
+  public const string RegionLevelsField = "How it's arranged by hand on each map level. A field left out is automatic.";
+
+  /// <summary>What this result field means.</summary>
+  public const string RegionLevelField = "The map level, as map show --scope takes it.";
+
+  /// <summary>What this result field means.</summary>
+  public const string RegionXField = "How far right its center is, from the center of its parent region, if any.";
+
+  /// <summary>What this result field means.</summary>
+  public const string RegionYField = "How far down its center is, from the center of its parent region, if any.";
+
+  /// <summary>What this result field means.</summary>
+  public const string RegionRotationField = "How far it's turned clockwise, in degrees.";
+
+  /// <summary>What this result field means.</summary>
+  public const string RegionWidthField = "Its width before it's turned.";
+
+  /// <summary>What this result field means.</summary>
+  public const string RegionHeightField = "Its height before it's turned.";
+
+  /// <summary>What this result field means.</summary>
+  public const string RegionMiddleWidthField = "The width of its hollow middle.";
+
+  /// <summary>What this result field means.</summary>
+  public const string RegionMiddleHeightField = "The height of its hollow middle.";
+
+  /// <summary>What this result field means.</summary>
+  public const string RegionOrderField = "A sub-region's place among its parent's, from 1.";
+
+  /// <summary>What this result field means.</summary>
+  public const string RegionShareField = "The part of its parent a sub-region takes up, from 0 to 1.";
+
+  /// <summary>What this result field means.</summary>
+  public const string RegionLinksField = "The connections that start or end at it, as link list prints them.";
 
   /// <summary>Describes the <c>package</c> command group.</summary>
   public const string PackageGroup = "Planning the external packages the system's code uses. Plan only.";
@@ -546,7 +798,7 @@ public static class CliText
 
   /// <summary>The shape of <c>code move</c>'s result.</summary>
   public const string MovedResult =
-    "{ box: { key, kind, name, ownership, canOpen, isOpen, children, planStatus }, addedLinks: [{ source, sourcePoint, target, targetPoint, pattern, patternId, isFromCode, planStatus }], unusedLinks: [same], removedUnusedLinks }";
+    "{ box: { key, kind, name, ownership, canOpen, isOpen, children, planStatus }, addedLinks: [{ source, sourcePoint, target, targetPoint, pattern, patternId, isFromCode, planStatus }], unusedLinks: [same], removedUnusedLinks, " + DroppedPlacementsOfResult + " }";
 
   /// <summary>Describes <c>code move</c>'s added links.</summary>
   public const string MovedAddedLinksField = "The package references between build units the move added, since the item's code now needs them.";
@@ -958,6 +1210,9 @@ public static class CliText
   /// <summary>What this result field means.</summary>
   public const string BoxKeyField =
     "The box, written as map show --open and --scope take it.";
+
+  /// <summary>What this result field means.</summary>
+  public const string BoxRegionField = "For a region, how it's drawn; its children are what's placed in it. A size or spot left out is automatic.";
 
   /// <summary>What this result field means.</summary>
   public const string BoxKindField =

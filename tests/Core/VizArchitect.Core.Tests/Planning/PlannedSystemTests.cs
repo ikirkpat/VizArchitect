@@ -811,4 +811,52 @@ public class PlannedSystemTests
     Assert.Equal(new[] { PlanStatus.New }, status.Statuses);
     Assert.Null(status.Problem);
   }
+
+  [Fact]
+  public void StatusOf_ARegionANodeIsPlacedIn_IsModifiedAndTheNodeIsnt()
+  {
+    // Given
+    PlanEntry moved = PlanEntry.For(PlanItemRef.ForRegionPlacement(RegionPlans.Orders), PlanEntryChange.Changed, Fields((PlanFields.RegionId, "ui")));
+
+    // When
+    PlannedSystem planned = OverlayMerge.Build(RegionPlans.Shop(), PlanWith(moved));
+
+    // Then
+    Assert.Equal(new[] { PlanStatus.Modified }, planned.StatusOf(PlanItemRef.ForRegion(RegionPlans.UiId)).Statuses);
+    Assert.Equal(new[] { PlanStatus.Modified }, planned.StatusOf(PlanItemRef.ForRegion(RegionPlans.DomainId)).Statuses);
+    Assert.Equal(new[] { PlanStatus.Unchanged }, planned.StatusOf(PlanItemRef.ForRegion(RegionPlans.RingId)).Statuses);
+    Assert.Equal(new[] { PlanStatus.Unchanged }, planned.StatusOf(PlanItemRef.ForComponent(ItemId.Parse("orders"))).Statuses);
+  }
+
+  [Fact]
+  public void StatusOf_BothRegions_AreModifiedWhenOneGoesInTheOthersMiddle()
+  {
+    // Given
+    PlanEntry surrounds = PlanEntry.For(PlanItemRef.ForRegion(RegionPlans.RingId), PlanEntryChange.Changed, Fields((PlanFields.Middle, "ui")));
+
+    // When
+    PlannedSystem planned = OverlayMerge.Build(RegionPlans.Shop(), PlanWith(surrounds));
+
+    // Then
+    Assert.Empty(planned.Flags);
+    Assert.Equal(new[] { PlanStatus.Modified }, planned.StatusOf(PlanItemRef.ForRegion(RegionPlans.RingId)).Statuses);
+    Assert.Equal(new[] { PlanStatus.Modified }, planned.StatusOf(PlanItemRef.ForRegion(RegionPlans.UiId)).Statuses);
+  }
+
+  [Fact]
+  public void ChangedPlaces_LeavesOutASubRegionThatWasOnlyReordered()
+  {
+    // Given
+    PlanEntry reordered = PlanEntry.For(PlanItemRef.ForRegion(RegionPlans.SecondId), PlanEntryChange.Changed, Fields(("arrangement.place.system", "0.5")));
+
+    // When
+    PlannedSystem planned = OverlayMerge.Build(RegionPlans.Shop(), PlanWith(reordered));
+
+    // Then
+    Assert.Equal(0.5, Assert.Single(planned.Shown.RegionWithId(RegionPlans.SecondId).Arrangements).Place);
+    Assert.Empty(planned.ChangedPlaces);
+    Assert.Empty(planned.ChangeTree());
+    Assert.Equal(new[] { PlanStatus.Unchanged }, planned.StatusOf(PlanItemRef.ForRegion(RegionPlans.SecondId)).Statuses);
+    Assert.Equal(new[] { PlanStatus.Unchanged }, planned.StatusOf(PlanItemRef.ForRegion(RegionPlans.DomainId)).Statuses);
+  }
 }

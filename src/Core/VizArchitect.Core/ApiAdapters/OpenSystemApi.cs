@@ -315,8 +315,11 @@ public sealed partial class OpenSystemApi : IOpenSystem
       {
         SoftwareSystem shown = ShownSystem;
         List<string> names = domainItems.Select(item => Planning.PlanItemNames.Of(item, shown)).ToList();
+        List<ItemId> regionIds = domainItems.Where(item => item.Kind == ItemKind.Region && !item.IsLink).Select(item => item.Id!).ToList();
         List<Planning.PlanEdit> edits = domainItems
+          .Where(item => item.IsLink || item.Kind != ItemKind.Region)
           .Select(item => new Planning.PlanEdit(Planning.PlanEditKind.Remove, item, NoFields))
+          .Concat(PlannedRemovalsOf(regionIds))
           .ToList();
         ChangeSummary summary = ChangeSummary.ForMany(ChangeAction.Removed, CommonKindOf(domainItems), names);
         openSystem.Apply(new SetPlanEntryChange(planPlace, edits, openSystem.Clock, summary));

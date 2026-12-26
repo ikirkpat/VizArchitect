@@ -1,3 +1,4 @@
+using VizArchitect.App.Desktop.Tests.Fakes;
 using VizArchitect.App.Desktop.ViewModels;
 using VizArchitect.Core.Api;
 using VizArchitect.Domain.Common;
@@ -210,5 +211,38 @@ public class MapBoxViewModelTests
   private static CodeBoxDto CodeBoxOf(CodeBoxRef box)
   {
     return new CodeBoxDto(box, "box", "«box»", null, CodeOwnership.Viewed, true, false, false, Array.Empty<CodeBoxDto>(), null, null, false);
+  }
+
+  [Fact]
+  public void ARegionBox_CarriesItsLookAndIsARegion()
+  {
+    // Given
+    CodeOwnerRef orders = CodeOwnerRef.ForComponent(ItemId.Parse("orders"));
+    CodeBoxDto domain = RegionBoxes.Circle("domain", RegionBoxes.Box(orders, "Orders"));
+
+    // When
+    MapBoxViewModel box = MapBoxViewModel.ForCode(domain);
+
+    // Then
+    Assert.True(box.IsRegion);
+    Assert.Equal(ItemId.Parse("domain"), box.RegionId);
+    Assert.Equal(domain.Region, box.RegionLook);
+    Assert.False(Assert.Single(box.Children).IsRegion);
+  }
+
+  [Fact]
+  public void Without_ABoxInsideARegion_KeepsTheRegionsLook()
+  {
+    // Given
+    CodeOwnerRef orders = CodeOwnerRef.ForComponent(ItemId.Parse("orders"));
+    CodeBoxDto domain = RegionBoxes.Circle("domain", RegionBoxes.Box(orders, "Orders"));
+    MapBoxViewModel box = MapBoxViewModel.ForCode(domain);
+
+    // When
+    MapBoxViewModel emptied = box.Without(new HashSet<string> { box.Children[0].Key });
+
+    // Then
+    Assert.Empty(emptied.Children);
+    Assert.Equal(domain.Region, emptied.RegionLook);
   }
 }

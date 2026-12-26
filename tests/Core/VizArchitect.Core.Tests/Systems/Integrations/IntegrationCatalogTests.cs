@@ -632,4 +632,34 @@ public class IntegrationCatalogTests
     SourceIntegrationPoint point = Assert.Single(points);
     Assert.Equal(ItemId.Parse("reference"), point.Id);
   }
+
+  [Fact]
+  public void RegionPatterns_AreOnRegionsOnly()
+  {
+    // Given
+    IntegrationCatalog catalog = IntegrationCatalog.BuiltIn;
+    ItemKind[] otherKinds = Enum.GetValues<ItemKind>().Where(kind => kind != ItemKind.Region).ToArray();
+
+    // When
+    IReadOnlyList<SourceIntegrationPoint> points = catalog.SourcePointsOn(ItemKind.Region);
+    IntegrationPattern dependsOn = catalog.Pattern(IntegrationCatalog.DependsOnId);
+    IntegrationPattern resultsInCallsTo = catalog.Pattern(IntegrationCatalog.ResultsInCallsToId);
+
+    // Then
+    Assert.Equal(new[] { IntegrationCatalog.DependentRegionId, IntegrationCatalog.CallingRegionId }, points.Select(point => point.Id));
+    Assert.Equal(new[] { IntegrationIcon.DependsOn, IntegrationIcon.ResultsInCalls }, points.Select(point => point.Icon));
+    Assert.Equal("depends on", dependsOn.Name);
+    Assert.True(dependsOn.DoesBlockLoops);
+    Assert.True(dependsOn.HasPair(IntegrationCatalog.DependentRegionId, IntegrationCatalog.NeededRegionId));
+    Assert.Equal("results in calls to", resultsInCallsTo.Name);
+    Assert.False(resultsInCallsTo.DoesBlockLoops);
+    Assert.True(resultsInCallsTo.HasPair(IntegrationCatalog.CallingRegionId, IntegrationCatalog.CalledRegionId));
+    Assert.All(otherKinds, kind =>
+    {
+      Assert.False(catalog.CanJoin(dependsOn, kind, ItemKind.Region));
+      Assert.False(catalog.CanJoin(dependsOn, ItemKind.Region, kind));
+      Assert.False(catalog.CanJoin(resultsInCallsTo, kind, ItemKind.Region));
+      Assert.False(catalog.CanJoin(resultsInCallsTo, ItemKind.Region, kind));
+    });
+  }
 }

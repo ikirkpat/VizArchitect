@@ -1095,6 +1095,57 @@ public class SystemMapViewModelTests
     return openSystem;
   }
 
+  [Fact]
+  public void TurningTheViewOffOrRemovingTheRegion_MovesItsTabsUp()
+  {
+    // Given
+    ItemId outerId = ItemId.Parse("outer");
+    ItemId innerId = ItemId.Parse("inner");
+    CodeCrumbDto outer = new CodeCrumbDto("Outer", MapPlace.ForRegion(outerId).Scope!.Value);
+    CodeCrumbDto inner = new CodeCrumbDto("Inner", MapPlace.ForRegion(innerId).Scope!.Value);
+    FakeOpenSystem openSystem = NewOpenSystem();
+    openSystem.AddRegion(outerId, "Outer", null, RegionShape.Circle, false, null, null, null, CodeScopeRef.ForSystem(), null);
+    openSystem.AddRegion(innerId, "Inner", null, RegionShape.Circle, false, null, outerId, null, CodeScopeRef.ForSystem(), null);
+    openSystem.AnswerCodeMap(request => RegionBoxes.Map() with { Path = request.Scope == inner.Scope ? new[] { outer, inner } : new[] { outer } });
+    SystemMapViewModel map = new SystemMapViewModel(openSystem, new ScriptedDialogService(), NoCodeEditor.Open, new InlineBackgroundRunner());
+    map.Show(MapPlace.ForRegion(innerId));
+    MapTabViewModel behind = map.Tabs.Active;
+    map.OpenTab(MapPlace.ForRegion(innerId), true, null);
+
+    // When
+    openSystem.RemoveRegion(innerId);
+    List<MapPlace> afterRemoving = new[] { behind.Current!.Level, map.Level }.Select(map.PlaceOf).ToList();
+    map.IsShowingRegions = false;
+    List<MapPlace> afterTurningOff = new[] { behind.Current!.Level, map.Level }.Select(map.PlaceOf).ToList();
+    map.Show(MapPlace.ForRegion(outerId));
+
+    // Then
+    Assert.Equal(new[] { MapPlace.ForRegion(outerId), MapPlace.ForRegion(outerId) }, afterRemoving);
+    Assert.Equal(new[] { MapPlace.SystemLevel, MapPlace.SystemLevel }, afterTurningOff);
+    Assert.Equal(MapPlace.SystemLevel, map.PlaceOf(map.Level));
+  }
+
+  [Fact]
+  public void EditRegion_WithANewId_KeepsItsLevelOpen()
+  {
+    // Given
+    ItemId oldId = ItemId.Parse("outer");
+    ItemId newId = ItemId.Parse("domain");
+    FakeOpenSystem openSystem = NewOpenSystem();
+    openSystem.AddRegion(oldId, "Outer", null, RegionShape.Circle, false, null, null, null, CodeScopeRef.ForSystem(), null);
+    SystemMapViewModel map = new SystemMapViewModel(openSystem, new ScriptedDialogService(), NoCodeEditor.Open, new InlineBackgroundRunner());
+    map.Show(MapPlace.ForRegion(oldId));
+    MapLevelViewModel level = map.Level;
+
+    // When
+    openSystem.EditRegion(oldId, newId, "Domain", null, RegionShape.Circle, false, RegionBoxes.Color);
+
+    // Then
+    Assert.Same(level, map.Level);
+    Assert.Equal(MapPlace.ForRegion(newId), map.PlaceOf(level));
+    Assert.Same(level, map.LevelFor(MapPlace.ForRegion(newId)));
+  }
+
   private static FakeOpenSystem NewOpenSystem()
   {
     return FakeOpenSystem.NewSystem();
@@ -2093,6 +2144,47 @@ public class SystemMapViewModelTests
       .ToArray();
     openSystem.StartWithPlans(plans);
     openSystem.OpenPlan(plans[0].Ref);
+  }
+
+  [Fact]
+  public void IsShowingRegions_StartsOnAndReloadsTheLevelWhenChanged()
+  {
+    // Given
+    SystemMapViewModel map = MapWithOrdersAndBilling(out ItemId ordersId, out _);
+    FakeOpenSystem openSystem = (FakeOpenSystem)map.OpenSystem;
+    CodeBoxDto orders = RegionBoxes.Box(CodeOwnerRef.ForComponent(ordersId), "Orders");
+    openSystem.AnswerCodeMap(request => request.ShowsRegions ? RegionBoxes.Map(RegionBoxes.Circle("domain", orders)) : RegionBoxes.Map());
+    map.Level.Refresh();
+    bool isOnAtFirst = map.IsShowingRegions;
+    IEnumerable<string> keysAtFirst = map.Level.Boxes.Select(box => box.Key).ToList();
+
+    // When
+    map.IsShowingRegions = false;
+    IEnumerable<string> keysWhenOff = map.Level.Boxes.Select(box => box.Key).ToList();
+    map.IsShowingRegions = true;
+
+    // Then
+    Assert.True(isOnAtFirst);
+    Assert.Contains(RegionBoxes.KeyOf("domain"), keysAtFirst);
+    Assert.DoesNotContain(RegionBoxes.KeyOf("domain"), keysWhenOff);
+    Assert.Contains(ordersId.Value, keysWhenOff);
+    Assert.Contains(map.Level.Boxes, box => box.Key == RegionBoxes.KeyOf("domain"));
+  }
+
+  [Fact]
+  public void ASplitWindow_CopiesIsShowingRegions()
+  {
+    // Given
+    SystemMapViewModel source = MapWithOrdersAndBilling(out _, out _);
+    source.IsShowingRegions = false;
+    SystemMapViewModel copy = new SystemMapViewModel(source.OpenSystem, new ScriptedDialogService(), NoCodeEditor.Open, new InlineBackgroundRunner());
+    MapViewState viewState = source.ViewStateCopy();
+
+    // When
+    copy.ApplyViewState(viewState);
+
+    // Then
+    Assert.False(copy.IsShowingRegions);
   }
 
   [Fact]

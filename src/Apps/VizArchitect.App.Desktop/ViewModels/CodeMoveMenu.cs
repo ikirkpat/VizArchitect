@@ -17,6 +17,7 @@ public sealed class CodeMoveMenu
   private readonly IOpenSystem openSystem;
   private readonly IDialogService dialogs;
   private readonly MapActivity activity;
+  private readonly RegionMoves regionMoves;
   private readonly Func<CodeCut?> currentCut;
   private readonly Action<CodeBoxRef, string> startCut;
   private readonly Action clearCut;
@@ -35,6 +36,7 @@ public sealed class CodeMoveMenu
     this.openSystem = openSystem;
     this.dialogs = dialogs;
     this.activity = activity;
+    regionMoves = new RegionMoves(openSystem, dialogs, activity);
     this.currentCut = currentCut;
     this.startCut = startCut;
     this.clearCut = clearCut;
@@ -120,7 +122,7 @@ public sealed class CodeMoveMenu
   /// <summary>
   /// Moves code items into the target, one after another, as a drop of several boxes does: checks
   /// every move in the background first, and when Core refuses any, shows why and moves none; then
-  /// asks about each package reference the moves leave unused, and moves them in the background. The
+  /// asks before any of them leaves its region, and about each package reference the moves leave unused, and moves them in the background. The
   /// loading bar shows at once while they're checked, and again while they're moved.
   /// Gives whether they moved.
   /// </summary>
@@ -128,10 +130,15 @@ public sealed class CodeMoveMenu
   {
     try
     {
-      IReadOnlyList<CodeMoveCheckDto> checks = await CheckMoves(nodes, target);
+      (IReadOnlyList<CodeMoveCheckDto> checks, IReadOnlyList<PlacementDto> dropped) = await CheckMoves(nodes, target);
       if (checks.FirstOrDefault(check => check.RefusedReason is not null) is CodeMoveCheckDto refused)
       {
         await dialogs.ShowError(refused.RefusedReason!);
+        return false;
+      }
+
+      if (!await regionMoves.ConfirmPlacementDrops(dropped))
+      {
         return false;
       }
 
@@ -210,17 +217,22 @@ public sealed class CodeMoveMenu
     return reason;
   }
 
-  // One question per link, since each names its two build units. The move removes every unused
-  // link or none, so any Yes removes them.
-  private async Task<IReadOnlyList<CodeMoveCheckDto>> CheckMoves(IReadOnlyList<CodeBoxRef> nodes, CodeBoxRef target)
+  // What Core says of each move, and the nodes the moves take out of their regions, read together so
+  // the loading bar shows once.
+  private async Task<(IReadOnlyList<CodeMoveCheckDto> Checks, IReadOnlyList<PlacementDto> Dropped)> CheckMoves(IReadOnlyList<CodeBoxRef> nodes, CodeBoxRef target)
   {
     IReadOnlyList<CodeMoveCheckDto> checks = Array.Empty<CodeMoveCheckDto>();
+    IReadOnlyList<PlacementDto> dropped = Array.Empty<PlacementDto>();
     await activity.Run(async () =>
     {
       activity.ShowBar();
-      checks = await activity.RunInBackground(() => nodes.Select(node => openSystem.CodeMoveCheckFor(node, target)).ToList());
+      (checks, dropped) = await activity.RunInBackground(() =>
+      {
+        List<CodeMoveCheckDto> found = nodes.Select(node => openSystem.CodeMoveCheckFor(node, target)).ToList();
+        return (found, openSystem.PlacementsDroppedByMove(nodes, target));
+      });
     });
-    return checks;
+    return (checks, dropped);
   }
 
   // One question per reference left unused, even when several moves leave it unused.

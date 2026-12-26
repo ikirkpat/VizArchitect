@@ -7,7 +7,7 @@ namespace VizArchitect.App.Desktop.ViewModels;
 /// <summary>
 /// Writes the path a change list line shows after its name: the names of the entries above it,
 /// from the top down. A build unit or external package is followed by <c>#</c>; a namespace,
-/// folder, file, package group or component by <c>/</c>; types and members are joined with
+/// folder, file, package group, region or component by <c>/</c>; types and members are joined with
 /// <c>.</c>, with nothing after the last one.
 /// </summary>
 public static class PlanChangePath

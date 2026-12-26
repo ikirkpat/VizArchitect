@@ -1,3 +1,4 @@
+using VizArchitect.Domain.Common;
 using Avalonia;
 using VizArchitect.App.Desktop.Map;
 
@@ -13,7 +14,7 @@ public class LinkGeometryTests
     Rect to = new Rect(300, 0, 100, 50);
 
     // When
-    LineEnds ends = LinkGeometry.LineEnds(from, to, 0);
+    LineEnds ends = LinkGeometry.LineEnds(LinkSpot.ForBox(from), LinkSpot.ForBox(to), 0);
 
     // Then
     Assert.Equal(new Point(100, 25), ends.Start);
@@ -45,8 +46,8 @@ public class LinkGeometryTests
     double secondOffset = LinkGeometry.SideOffset(1, 2);
 
     // When
-    LineEnds first = LinkGeometry.LineEnds(from, to, firstOffset);
-    LineEnds second = LinkGeometry.LineEnds(from, to, secondOffset);
+    LineEnds first = LinkGeometry.LineEnds(LinkSpot.ForBox(from), LinkSpot.ForBox(to), firstOffset);
+    LineEnds second = LinkGeometry.LineEnds(LinkSpot.ForBox(from), LinkSpot.ForBox(to), secondOffset);
 
     // Then
     Assert.NotEqual(first.Start.Y, second.Start.Y);
@@ -63,8 +64,8 @@ public class LinkGeometryTests
     Rect payments = new Rect(300, 0, 100, 50);
 
     // When
-    SideBySideLine there = LinkGeometry.SideBySide(system, payments, 0, 2, false);
-    SideBySideLine back = LinkGeometry.SideBySide(payments, system, 1, 2, true);
+    SideBySideLine there = LinkGeometry.SideBySide(LinkSpot.ForBox(system), LinkSpot.ForBox(payments), 0, 2, false);
+    SideBySideLine back = LinkGeometry.SideBySide(LinkSpot.ForBox(payments), LinkSpot.ForBox(system), 1, 2, true);
 
     // Then
     Assert.Equal(-7, there.Ends.Start.Y - system.Center.Y, 3);
@@ -82,9 +83,9 @@ public class LinkGeometryTests
     Rect domain = new Rect(300, 0, 100, 50);
 
     // When
-    SideBySideLine first = LinkGeometry.SideBySide(web, domain, 0, 3, false);
-    SideBySideLine second = LinkGeometry.SideBySide(domain, web, 1, 3, true);
-    SideBySideLine third = LinkGeometry.SideBySide(web, domain, 2, 3, false);
+    SideBySideLine first = LinkGeometry.SideBySide(LinkSpot.ForBox(web), LinkSpot.ForBox(domain), 0, 3, false);
+    SideBySideLine second = LinkGeometry.SideBySide(LinkSpot.ForBox(domain), LinkSpot.ForBox(web), 1, 3, true);
+    SideBySideLine third = LinkGeometry.SideBySide(LinkSpot.ForBox(web), LinkSpot.ForBox(domain), 2, 3, false);
 
     // Then
     double[] heights = { first.Ends.Start.Y, second.Ends.Start.Y, third.Ends.Start.Y };
@@ -213,5 +214,56 @@ public class LinkGeometryTests
     Assert.True(head.Left.X > 100 && head.Right.X > 100);
     Assert.True(loop.LabelSpot.X > loop.OutTop.X);
     Assert.Equal(box.Center.Y, loop.LabelSpot.Y);
+  }
+
+  [Fact]
+  public void LineEnds_AtARegion_MeetItsOutline()
+  {
+    // Given
+    RegionOutline circle = RegionOutline.ForShape(RegionShape.Circle, new Size(200, 200), new Point(0, 0), 0);
+    LinkSpot region = LinkSpot.ForRegion(circle, new Rect(-40, -10, 80, 20));
+    LinkSpot box = LinkSpot.ForBox(new Rect(300, 275, 100, 50));
+
+    // When
+    LineEnds ends = LinkGeometry.LineEnds(region, box, 0);
+
+    // Then
+    double fromCenter = Point.Distance(new Point(0, 0), ends.Start);
+    Assert.Equal(100, fromCenter, 0);
+    Assert.True(ends.Start.X > 0 && ends.Start.Y > 0);
+    Assert.Equal(275, ends.End.Y, 3);
+  }
+
+  [Fact]
+  public void LineEnds_TwoLinesAtARegion_StartApart()
+  {
+    // Given
+    RegionOutline circle = RegionOutline.ForShape(RegionShape.Circle, new Size(200, 200), new Point(0, 0), 0);
+    LinkSpot region = LinkSpot.ForRegion(circle, new Rect(-40, -10, 80, 20));
+    LinkSpot box = LinkSpot.ForBox(new Rect(300, -25, 100, 50));
+
+    // When
+    LineEnds first = LinkGeometry.LineEnds(region, box, -7);
+    LineEnds second = LinkGeometry.LineEnds(region, box, 7);
+
+    // Then
+    Assert.Equal(14, Math.Abs(first.Start.Y - second.Start.Y), 1);
+  }
+
+  [Fact]
+  public void LineEnds_BetweenTouchingLayers_RunBetweenTheirNames()
+  {
+    // Given
+    RegionOutline core = RegionOutline.ForShape(RegionShape.Circle, new Size(200, 200), new Point(0, 0), 0);
+    RegionOutline ring = RegionOutline.ForShape(RegionShape.Circle, new Size(400, 400), new Point(0, 0), 0).WithMiddle(core);
+    LinkSpot inner = LinkSpot.ForRegion(core, new Rect(-40, -10, 80, 20));
+    LinkSpot outer = LinkSpot.ForRegion(ring, new Rect(-40, -160, 80, 20));
+
+    // When
+    LineEnds ends = LinkGeometry.LineEnds(outer, inner, 0);
+
+    // Then
+    Assert.Equal(new Point(0, -140), ends.Start);
+    Assert.Equal(new Point(0, -10), ends.End);
   }
 }

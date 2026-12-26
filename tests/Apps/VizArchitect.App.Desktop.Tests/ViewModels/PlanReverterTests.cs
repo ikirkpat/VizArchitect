@@ -39,6 +39,23 @@ public class PlanReverterTests
   }
 
   [Fact]
+  public void ChangeCountOf_AChangedRegionHoldingAChange_CountsBoth()
+  {
+    // Given
+    PlanItemRef region = PlanItemRef.ForRegion(ItemId.Parse("domain"));
+    PlanItemRef node = PlanItemRef.ForRegionPlacement(CodeBoxRef.ForOwner(CodeOwnerRef.ForComponent(BillingId)));
+    PlanStatusDto modified = new PlanStatusDto(new[] { PlanStatus.Modified }, null);
+    PlanChangeDto placement = Change(node, Moved, null);
+    PlanChangeDto changed = Change(region, modified, null) with { Children = new[] { placement }, IsOwnChange = true };
+
+    // When
+    int count = PlanReverter.ChangeCountOf(new[] { changed }, region);
+
+    // Then
+    Assert.Equal(2, count);
+  }
+
+  [Fact]
   public async Task RevertChange_WithOneChange_RevertsItInTheBackground()
   {
     // Given

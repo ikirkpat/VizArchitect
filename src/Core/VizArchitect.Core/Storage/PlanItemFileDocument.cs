@@ -17,6 +17,7 @@ namespace VizArchitect.Core.Storage;
 /// <param name="Link">A link's ends, points and pattern.</param>
 /// <param name="StepKey">A flow step's key in its member's flow.</param>
 /// <param name="PackageName">The package a group membership names, by name.</param>
+/// <param name="Node">The node whose place in a region it is.</param>
 public sealed record PlanItemFileDocument(
   ItemKind Kind,
   [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? ComponentId = null,
@@ -27,4 +28,5 @@ public sealed record PlanItemFileDocument(
   [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? CodeKey = null,
   [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] PlanLinkFileDocument? Link = null,
   [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? StepKey = null,
-  [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? PackageName = null);
+  [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? PackageName = null,
+  [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] PlacedNodeFileDocument? Node = null);

@@ -211,6 +211,35 @@ public class PlanItemDetailsViewModelTests
     Assert.True(details.IsShown);
   }
 
+  [Fact]
+  public void ARegionDraft_AsksForShapeHollowAndColor()
+  {
+    // Given
+    FakeOpenSystem openSystem = SystemWithPlanOpen();
+    PlanItemDetailsViewModel details = new PlanItemDetailsViewModel(openSystem, new MapActivity(new InlineBackgroundRunner()));
+    ItemId outerId = ItemId.Parse("outer");
+    PaletteItemViewModel regionItem = new PaletteItemViewModel(PaletteItemKind.Region, "Region");
+    details.StartDraft(regionItem, PlanDraftPlace.ForRegion(CodeScopeRef.ForSystem(), new MapDropSpot(40, 50, outerId)));
+    RegionDraftFieldsViewModel fields = details.Region!;
+    RegionColor suggested = fields.Color.Color;
+    details.IdText = "domain";
+    details.Name = "Domain";
+    fields.SelectedShape = fields.Shapes.Single(choice => choice.Shape == RegionShape.Hexagon);
+    fields.IsHollow = true;
+    fields.Color.Color = openSystem.RegionPastels[0];
+
+    // When
+    details.ApplyCommand.Execute(null);
+
+    // Then
+    Assert.Equal(openSystem.SuggestedRegionColor, suggested);
+    RegionDto region = Assert.Single(openSystem.Current.Regions);
+    Assert.Equal((RegionShape.Hexagon, true, openSystem.RegionPastels[0], outerId), (region.Shape, region.IsHollow, region.Color, region.ParentId));
+    Assert.Equal(new RegionArrangementDto(X: 40, Y: 50), Assert.Single(region.Levels).Arrangement);
+    Assert.False(details.IsShown);
+    Assert.Null(details.Region);
+  }
+
   private static MapBoxViewModel DecisionStepBox()
   {
     FlowNodeDto decision = new FlowNodeDto(

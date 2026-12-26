@@ -33,6 +33,37 @@ public class ToastWordingTests
   }
 
   [Fact]
+  public void TextOf_AMoveIntoOrOutOfARegion_SaysWhichWay()
+  {
+    // Given
+    ChangeSummaryDto placed = new ChangeSummaryDto(ChangeAction.PlacedInRegion, ItemKind.Component, new[] { "Orders" }, 1, "Domain", null, null, 0);
+    ChangeSummaryDto takenOut = placed with { Action = ChangeAction.TakenOutOfRegion, TargetName = null };
+
+    // When / Then
+    Assert.Equal("Orders moved into region Domain", ToastWording.TextOf(placed));
+    Assert.Equal("Orders removed from its region", ToastWording.TextOf(takenOut));
+  }
+
+  [Theory]
+  [InlineData(ChangeAction.PutInMiddle, "Core moved into the middle of Ring")]
+  [InlineData(ChangeAction.TakenOutOfMiddle, "Core moved out of the middle of Ring")]
+  [InlineData(ChangeAction.MadeSubRegion, "Core made a sub-region")]
+  [InlineData(ChangeAction.Reordered, "Core moved to a new place in its region")]
+  [InlineData(ChangeAction.SharedEqually, "Core shared equally")]
+  [InlineData(ChangeAction.Arranged, "Core arranged")]
+  public void TextOf_ARegionArranged_SaysHow(ChangeAction action, string expected)
+  {
+    // Given
+    ChangeSummaryDto summary = new ChangeSummaryDto(action, ItemKind.Region, new[] { "Core" }, 1, "Ring", null, null, 0);
+
+    // When
+    string text = ToastWording.TextOf(summary);
+
+    // Then
+    Assert.Equal(expected, text);
+  }
+
+  [Fact]
   public void TextOf_UnderAPlan_EndsWithInPlanTitle()
   {
     // Given

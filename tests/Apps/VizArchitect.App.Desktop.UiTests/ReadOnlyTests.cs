@@ -1,7 +1,11 @@
+using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
+using Avalonia.Input;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.Input;
+using VizArchitect.App.Desktop.Map;
 using VizArchitect.App.Desktop.Tests.Fakes;
 using VizArchitect.App.Desktop.Text;
 using VizArchitect.App.Desktop.ViewModels;
@@ -118,6 +122,40 @@ public class ReadOnlyTests
     // Then
     Assert.False(openSystem.CanEdit);
     Assert.Single(openSystem.NoteWrites);
+  }
+
+  [AvaloniaFact]
+  public void WhileReadOnly_RegionsHaveNoHandlesAndDontDrag()
+  {
+    // Given
+    MainWindow window = MapWindowDriver.ShowShopWithOrdersAndBilling(out MainWindowViewModel viewModel, out _, out _);
+    MapCanvas canvas = MapWindowDriver.CanvasOf(window);
+    FakeOpenSystem openSystem = (FakeOpenSystem)viewModel.Map!.OpenSystem;
+    openSystem.AddRegion(ItemId.Parse("domain"), "Domain", null, RegionShape.Circle, false, null, null, null, CodeScopeRef.ForSystem(), null);
+    openSystem.ScriptCodeMap(CodeScopeRef.ForSystem(), RegionBoxes.Map(RegionBoxes.Circle("domain")));
+    viewModel.Map.Level.Refresh();
+    Dispatcher.UIThread.RunJobs();
+    string domain = RegionBoxes.KeyOf("domain");
+    Point center = canvas.TranslatePoint(canvas.Viewport.ToScreenPoint(canvas.LaidOutBoxes[domain].Center), window)!.Value;
+    viewModel.Map.Level.Selection.Replace(viewModel.Map.Level.Boxes.Single(box => box.Key == domain));
+    bool hadAnchor = canvas.AnchorSpotOf(domain) is not null;
+
+    // When
+    openSystem.LockBy(EditLockHolder.CliSession, TwentyToEleven);
+    Dispatcher.UIThread.RunJobs();
+    Rect before = canvas.LaidOutBoxes[domain];
+    window.MouseDown(center, MouseButton.Left);
+    window.MouseMove(center + new Vector(40, 40), RawInputModifiers.LeftMouseButton);
+    window.MouseMove(center + new Vector(80, 80), RawInputModifiers.LeftMouseButton);
+    Rect whileDragged = canvas.LaidOutBoxes[domain];
+    window.MouseUp(center + new Vector(80, 80), MouseButton.Left);
+    Dispatcher.UIThread.RunJobs();
+
+    // Then
+    Assert.True(hadAnchor);
+    Assert.Null(canvas.AnchorSpotOf(domain));
+    Assert.Equal(before, whileDragged);
+    Assert.Empty(openSystem.Arrangements);
   }
 
   // A menu item in a closed menu never reads as enabled, so its bound command is asked instead.

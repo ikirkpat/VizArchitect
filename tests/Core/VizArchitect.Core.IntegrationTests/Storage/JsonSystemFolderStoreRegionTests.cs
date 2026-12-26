@@ -1,6 +1,7 @@
 using System.Text.Json;
 using VizArchitect.Core.Storage;
 using VizArchitect.Core.Systems;
+using VizArchitect.Core.Systems.Integrations;
 using VizArchitect.Domain.Common;
 
 namespace VizArchitect.Core.IntegrationTests.Storage;
@@ -212,6 +213,44 @@ public class JsonSystemFolderStoreRegionTests
 
     // Then
     Assert.Equal(2, loaded.Regions.Count(region => region.IsSubRegion));
+  }
+
+  [Fact]
+  public async Task SaveThenLoad_KeepsRegionConnections()
+  {
+    // Given
+    using TempFolder temp = new TempFolder();
+    SoftwareSystem system = ShopWith(RegionNamed(OuterId, "Outer"), RegionNamed(DomainId, "Domain"));
+    Integration dependsOn = new Integration(
+      LinkEnd.ForRegion(OuterId),
+      IntegrationCatalog.DependentRegionId,
+      LinkEnd.ForRegion(DomainId),
+      IntegrationCatalog.NeededRegionId,
+      IntegrationCatalog.DependsOnId);
+    Integration callsBack = new Integration(
+      LinkEnd.ForRegion(DomainId),
+      IntegrationCatalog.CallingRegionId,
+      LinkEnd.ForRegion(OuterId),
+      IntegrationCatalog.CalledRegionId,
+      IntegrationCatalog.ResultsInCallsToId);
+    system.AddIntegration(dependsOn);
+    system.AddIntegration(callsBack);
+
+    // When
+    SoftwareSystem loaded = await SaveAndLoad(system, temp.Places);
+
+    // Then
+    Assert.Equal(new[] { callsBack, dependsOn }, loaded.Integrations);
+    using JsonDocument outerFile = JsonDocument.Parse(File.ReadAllText(temp.PathOf("regions/outer.json")));
+    JsonElement saved = Assert.Single(outerFile.RootElement.GetProperty("integrations").EnumerateArray());
+    Assert.Equal("domain", saved.GetProperty("targetRegion").GetString());
+  }
+
+  [Fact]
+  public async Task Load_AConnectionToARegionThatIsntThere_ThrowsNamingTheFile()
+  {
+    string link = """ "integrations": [ { "sourcePoint": "dependent-region", "targetRegion": "gone", "targetPoint": "needed-region", "pattern": "depends-on" } ]""";
+    await AssertRefusesNaming("ui.json", ("ui", link));
   }
 
   private static async Task AssertRefusesNaming(string fileName, params (string Id, string Fields)[] regions)

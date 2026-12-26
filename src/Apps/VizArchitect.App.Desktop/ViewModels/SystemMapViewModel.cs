@@ -45,6 +45,12 @@ public partial class SystemMapViewModel : ObservableObject
   [ObservableProperty]
   private bool showsOtherBuildUnits = true;
 
+  /// <summary>
+  /// Whether this window's map shows regions and what's placed in them. Never saved.
+  /// </summary>
+  [ObservableProperty]
+  private bool isShowingRegions = true;
+
   [ObservableProperty]
   private bool isDiffsOnly;
 
@@ -130,7 +136,7 @@ public partial class SystemMapViewModel : ObservableObject
   // The world level, hidden until the architect goes to it.
   private WorldLevelViewModel MakeWorldLevel()
   {
-    WorldLevelViewModel made = new WorldLevelViewModel(OpenSystem, dialogs, GoToSystemLevel, Activity);
+    WorldLevelViewModel made = new WorldLevelViewModel(OpenSystem, dialogs, GoToSystemLevel, Activity, ShowOptions);
     made.IsShown = false;
     made.TurnOffDiffsOnly = TurnOffDiffsOnly;
     made.TurnOnShowRemoved = TurnOnShowRemoved;
@@ -141,7 +147,7 @@ public partial class SystemMapViewModel : ObservableObject
   // The system level, which the map starts on.
   private SystemLevelViewModel MakeSystemLevel()
   {
-    SystemLevelViewModel made = new SystemLevelViewModel(OpenSystem, dialogs, OpenComponent, Activity);
+    SystemLevelViewModel made = new SystemLevelViewModel(OpenSystem, dialogs, OpenComponent, Activity, ShowOptions);
     made.TurnOffDiffsOnly = TurnOffDiffsOnly;
     made.TurnOnShowRemoved = TurnOnShowRemoved;
     made.OpenElsewhere = OpenElsewhere;
@@ -319,6 +325,7 @@ public partial class SystemMapViewModel : ObservableObject
         OpenComponent(place.ComponentId!);
         return;
       case MapPlaceKind.Code:
+      case MapPlaceKind.Region:
         CodeScopeRef scope = place.Scope!.Value;
         OpenCode(scope);
         return;
@@ -413,6 +420,7 @@ public partial class SystemMapViewModel : ObservableObject
       ShowsPlatformLibraries,
       ShowsExternalPackages,
       ShowsOtherBuildUnits,
+      IsShowingRegions,
       IsDiffsOnly,
       IsPrimarilyNodes,
       IsShowingRemoved,
@@ -436,6 +444,7 @@ public partial class SystemMapViewModel : ObservableObject
     ShowsPlatformLibraries = state.ShowsPlatformLibraries;
     ShowsExternalPackages = state.ShowsExternalPackages;
     ShowsOtherBuildUnits = state.ShowsOtherBuildUnits;
+    IsShowingRegions = state.IsShowingRegions;
     IsDiffsOnly = state.IsDiffsOnly;
     IsPrimarilyNodes = state.IsPrimarilyNodes;
     IsShowingRemoved = state.IsShowingRemoved;
@@ -505,7 +514,7 @@ public partial class SystemMapViewModel : ObservableObject
   /// <summary>
   /// The level this map shows a place on, made the first time it's asked for and kept from then
   /// on. It doesn't change the level shown. A code scope of a component's box is that component's
-  /// level.
+  /// level, and a region is the system's level while regions don't show.
   /// </summary>
   public MapLevelViewModel LevelFor(MapPlace place)
   {
@@ -516,6 +525,7 @@ public partial class SystemMapViewModel : ObservableObject
       case MapPlaceKind.Component:
         return ComponentLevelFor(place.ComponentId!);
       case MapPlaceKind.Code:
+      case MapPlaceKind.Region:
         CodeScopeRef scope = place.Scope!.Value;
         return CodeLevelFor(scope);
       case MapPlaceKind.Flow:
@@ -572,12 +582,20 @@ public partial class SystemMapViewModel : ObservableObject
       return ComponentLevelFor(componentId);
     }
 
+    ItemId? regionId = scope.Box?.Owner.RegionId;
+    if (regionId is not null && !IsShowingRegions)
+    {
+      return systemLevel;
+    }
+
     if (codeLevels.TryGetValue(scope, out CodeLevelViewModel? codeLevel))
     {
       return codeLevel;
     }
 
-    codeLevel = new CodeLevelViewModel(OpenSystem, scope, dialogs, OpenCode, GenerateCode, ShowOptions, openInEditor, Activity, OpenFlowLevel, moveMenu);
+    codeLevel = regionId is null
+      ? new CodeLevelViewModel(OpenSystem, scope, dialogs, OpenCode, GenerateCode, ShowOptions, openInEditor, Activity, OpenFlowLevel, moveMenu)
+      : new RegionLevelViewModel(OpenSystem, regionId, dialogs, OpenCode, GenerateCode, ShowOptions, openInEditor, Activity, OpenFlowLevel, moveMenu);
     codeLevel.PropertyChanged += OnCodeLevelPropertyChanged;
     codeLevel.IsDiffsOnly = IsDiffsOnly;
     codeLevel.IsPrimarilyNodes = IsPrimarilyNodes;
@@ -1010,6 +1028,8 @@ public partial class SystemMapViewModel : ObservableObject
         return MapPlace.SystemLevel;
       case ItemKind.Component:
         return MapPlace.ForComponent(scope.Id!);
+      case ItemKind.Region:
+        return MapPlace.ForRegion(scope.Id!);
       case ItemKind.Member when scope.Box is CodeBoxRef member:
         return MapPlace.ForFlow(member);
     }
@@ -1069,7 +1089,7 @@ public partial class SystemMapViewModel : ObservableObject
     Navigator.Open(place, way, shown => shown.SelectAndCenter(boxKey));
   }
 
-  // A component's or a box's level, or the system's level for none.
+  // The level a scope names, or the system's level for none.
   private static MapPlace PlaceOfLevel(CodeScopeRef? level)
   {
     if (level is not CodeScopeRef scope)
@@ -1082,17 +1102,28 @@ public partial class SystemMapViewModel : ObservableObject
       return MapPlace.ForComponent(componentId);
     }
 
+    if (scope.Box is null)
+    {
+      return scope.IsWorld ? MapPlace.World : MapPlace.SystemLevel;
+    }
+
     return MapPlace.ForCode(scope);
   }
 
   // Goes to a change list entry's item; a link's entry goes to its source, and the system and
-  // external systems are on the world level.
+  // external systems are on the world level. A region is only drawn with regions shown, so they're turned
+  // on for one.
   private void JumpTo(PlanChangeDto change, OpenWay way)
   {
     if (change.Box is CodeBoxRef box)
     {
-      string boxKey = MapBoxViewModel.KeyOf(box);
-      GoTo(change.Level, boxKey, way);
+      if (box.Owner.RegionId is not null)
+      {
+        IsShowingRegions = true;
+      }
+
+      CodeScopeRef? level = box.Owner.ExternalSystemId is null ? change.Level : CodeScopeRef.ForWorld();
+      GoTo(level, PlanItemRefs.KeyOnLevel(box), way);
       return;
     }
 
@@ -1228,6 +1259,23 @@ public partial class SystemMapViewModel : ObservableObject
 
   partial void OnShowsOtherBuildUnitsChanged(bool value) => RefreshCodeShowingLevels();
 
+  // Every level can show regions; one that isn't shown reloads when it next is. With them off, the tabs
+  // of opened regions move up.
+  partial void OnIsShowingRegionsChanged(bool value)
+  {
+    if (!value)
+    {
+      CloseRegionLevels(regionId => true);
+      MoveTabsOffGonePlaces();
+      RebuildBreadcrumbs();
+    }
+
+    foreach (MapLevelViewModel keptLevel in KeptLevels())
+    {
+      keptLevel.Refresh();
+    }
+  }
+
   // Diffs Only is set on every level kept; a level made later takes it when it's made.
   partial void OnIsDiffsOnlyChanged(bool value)
   {
@@ -1265,7 +1313,7 @@ public partial class SystemMapViewModel : ObservableObject
 
   private bool CanEdit() => !IsReadOnly && !Activity.IsBusy;
 
-  private CodeShowOptions ShowOptions() => new CodeShowOptions(ShowsPlatformLibraries, ShowsExternalPackages, ShowsOtherBuildUnits, Grouping);
+  private CodeShowOptions ShowOptions() => new CodeShowOptions(ShowsPlatformLibraries, ShowsExternalPackages, ShowsOtherBuildUnits, Grouping, IsShowingRegions);
 
   // View → Line Labels → Hide All: every pattern's labels hidden.
   [RelayCommand]
@@ -1361,6 +1409,37 @@ public partial class SystemMapViewModel : ObservableObject
     componentLevel.FollowIdChange(componentIdChange.Id);
   }
 
+  // An opened region keeps its level when its ID changes.
+  private void FollowRegionIdChange(ItemIdChange? idChange)
+  {
+    if (idChange is not { Kind: ItemKind.Region } regionIdChange)
+    {
+      return;
+    }
+
+    CodeScopeRef previousScope = MapPlace.ForRegion(regionIdChange.PreviousId).Scope!.Value;
+    if (codeLevels.Remove(previousScope, out CodeLevelViewModel? codeLevel) && codeLevel is RegionLevelViewModel regionLevel)
+    {
+      regionLevel.FollowIdChange(regionIdChange.Id);
+      codeLevels[regionLevel.Scope] = regionLevel;
+    }
+  }
+
+  private void DropLevelsOfRemovedRegions()
+  {
+    HashSet<ItemId> regionIds = OpenSystem.Current.Regions.Select(region => region.Id).ToHashSet();
+    CloseRegionLevels(regionId => !regionIds.Contains(regionId));
+  }
+
+  private void CloseRegionLevels(Func<ItemId, bool> isGone)
+  {
+    List<RegionLevelViewModel> goneLevels = codeLevels.Values.OfType<RegionLevelViewModel>().Where(level => isGone(level.RegionId)).ToList();
+    foreach (RegionLevelViewModel goneLevel in goneLevels)
+    {
+      CloseCodeLevel(goneLevel);
+    }
+  }
+
   private void DropLevelsOfRemovedComponents()
   {
     HashSet<ItemId> componentIds = OpenSystem.Current.Components.Select(component => component.Id).ToHashSet();
@@ -1387,20 +1466,38 @@ public partial class SystemMapViewModel : ObservableObject
         continue;
       }
 
-      MapPlace? above = PlaceOf(current.Level).Above();
-      while (above is MapPlace place && IsGone(place))
-      {
-        above = place.Above();
-      }
-
-      MapPlace abovePlace = above ?? MapPlace.SystemLevel;
-      MapLevelViewModel aboveLevel = HiddenLevelFor(abovePlace);
+      MapLevelViewModel aboveLevel = HiddenLevelFor(NearestPlaceAbove(current.Level));
 
       tab.History.Drop(current);
       tab.History.Visit(aboveLevel);
       string tabName = NameOf(aboveLevel);
       tab.NameCurrent(tabName);
     }
+  }
+
+  // The nearest place above a level that's still there. For an opened region, that's the innermost region
+  // around it, while regions show.
+  private MapPlace NearestPlaceAbove(MapLevelViewModel level)
+  {
+    if (level is RegionLevelViewModel regionLevel && IsShowingRegions)
+    {
+      MapPlace? regionAround = regionLevel.Path.SkipLast(1).Select(crumb => MapPlace.ForCode(crumb.Scope)).LastOrDefault(IsRegionHere);
+      return regionAround ?? MapPlace.SystemLevel;
+    }
+
+    MapPlace? above = PlaceOf(level).Above();
+    while (above is MapPlace place && IsGone(place))
+    {
+      above = place.Above();
+    }
+
+    return above ?? MapPlace.SystemLevel;
+  }
+
+  private bool IsRegionHere(MapPlace place)
+  {
+    ItemId? regionId = place.Scope?.Box?.Owner.RegionId;
+    return OpenSystem.Current.Regions.Any(region => region.Id == regionId);
   }
 
   // Whether a place's component is gone. Code and flow places find out for themselves as they
@@ -1451,7 +1548,7 @@ public partial class SystemMapViewModel : ObservableObject
     }
   }
 
-  // A level's last breadcrumb: the world, the system, a component, or the last step of a code
+  // A level's last breadcrumb: the world, the system, a component, a region, or the last step of a code
   // level's or flow's path, falling back to its component or the system before the path loads.
   private string NameOf(MapLevelViewModel shown)
   {
@@ -1461,6 +1558,8 @@ public partial class SystemMapViewModel : ObservableObject
         return MapText.World;
       case ComponentLevelViewModel componentLevel:
         return ComponentNameOf(componentLevel.ComponentId);
+      case RegionLevelViewModel regionLevel:
+        return OpenSystem.Current.Regions.FirstOrDefault(region => region.Id == regionLevel.RegionId)?.Name ?? regionLevel.RegionId.Value;
       case CodeLevelViewModel codeLevel:
         CodeOwnerRef? owner = codeLevel.Scope.Box?.Owner;
         return PathNameOf(owner, codeLevel.Path);
@@ -1661,6 +1760,12 @@ public partial class SystemMapViewModel : ObservableObject
       return;
     }
 
+    if (codeLevel is RegionLevelViewModel)
+    {
+      Level = LevelFor(NearestPlaceAbove(codeLevel));
+      return;
+    }
+
     ItemId? componentId = codeLevel.Scope.Box?.Owner.BuildUnit?.ComponentId;
     bool hasComponent = OpenSystem.Current.Components.Any(component => component.Id == componentId);
     if (componentId is not null && hasComponent)
@@ -1739,7 +1844,9 @@ public partial class SystemMapViewModel : ObservableObject
     }
 
     FollowComponentIdChange(args.IdChange);
+    FollowRegionIdChange(args.IdChange);
     DropLevelsOfRemovedComponents();
+    DropLevelsOfRemovedRegions();
     MoveTabsOffGonePlaces();
     RebuildBreadcrumbs();
     Palette.Reload(Level);

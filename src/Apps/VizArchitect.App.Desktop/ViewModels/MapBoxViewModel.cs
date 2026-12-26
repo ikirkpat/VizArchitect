@@ -15,6 +15,9 @@ public sealed class MapBoxViewModel
   private const string PackageKeyPrefix = "package:";
   private const string ComponentKeyPrefix = "component:";
   private const string PackageGroupKeyPrefix = "package-group:";
+  private const string RegionKeyPrefix = "region:";
+  private const string ExternalSystemKeyPrefix = "external-system:";
+  private const string SystemKeyPrefix = "system:";
   private const string NodeKeySeparator = "#";
 
   /// <summary>
@@ -56,7 +59,8 @@ public sealed class MapBoxViewModel
     string? previousKey,
     string? kindLabel,
     BoxStatus? status,
-    PlanStatusDto? planStatus)
+    PlanStatusDto? planStatus,
+    IReadOnlyList<MapBoxViewModel> children)
   {
     PlanStatus = planStatus;
     Status = status;
@@ -72,7 +76,7 @@ public sealed class MapBoxViewModel
     Shape = ShapeOf(box.Kind);
     CanExpand = box.CanExpand;
     IsExpanded = box.IsExpanded;
-    Children = box.Children.Select(ForCode).ToList();
+    Children = children;
     Ownership = OwnershipOf(box.Ownership);
     BaseTypesText = BaseTypesTextOf(box.BaseTypes);
     Distance = box.Distance;
@@ -80,6 +84,7 @@ public sealed class MapBoxViewModel
     Spot = box.Spot;
     HasFlow = box.HasFlow;
     DiffMarks = box.DiffMarks;
+    RegionLook = box.Region;
   }
 
   // A box on a method flow level: a node of the flow, or a class box around some of them. One
@@ -144,6 +149,7 @@ public sealed class MapBoxViewModel
     ClassBoxId = source.ClassBoxId;
     IsFlowCollapsed = source.IsFlowCollapsed;
     DiffMarks = source.DiffMarks;
+    RegionLook = source.RegionLook;
   }
 
   /// <summary>
@@ -161,7 +167,20 @@ public sealed class MapBoxViewModel
   {
     string key = KeyOf(box.Ref);
     BoxStatus? status = StatusOf(box);
-    return new MapBoxViewModel(box, null, key, box.Name, previousKey, box.KindLabel, status, box.PlanStatus);
+    List<MapBoxViewModel> children = box.Children.Select(ForCode).ToList();
+    return new MapBoxViewModel(box, null, key, box.Name, previousKey, box.KindLabel, status, box.PlanStatus, children);
+  }
+
+  /// <summary>
+  /// The box for a region, holding the boxes its level made for what's placed in it.
+  /// </summary>
+  /// <param name="box">The region's box.</param>
+  /// <param name="previousKey">Its key before its ID just changed; null when it didn't change.</param>
+  /// <param name="children">The boxes in it: its nodes and the regions nested in it.</param>
+  public static MapBoxViewModel ForRegion(CodeBoxDto box, string? previousKey, IReadOnlyList<MapBoxViewModel> children)
+  {
+    string key = KeyOf(box.Ref);
+    return new MapBoxViewModel(box, null, key, box.Name, previousKey, box.KindLabel, null, box.PlanStatus, children);
   }
 
   /// <summary>
@@ -200,7 +219,8 @@ public sealed class MapBoxViewModel
   /// </summary>
   public MapBoxViewModel WithCode(CodeBoxDto box)
   {
-    return new MapBoxViewModel(box, Id, Key, Name, PreviousKey, KindLabel, Status, PlanStatus);
+    List<MapBoxViewModel> children = box.Children.Select(ForCode).ToList();
+    return new MapBoxViewModel(box, Id, Key, Name, PreviousKey, KindLabel, Status, PlanStatus, children);
   }
 
   /// <summary>
@@ -288,6 +308,21 @@ public sealed class MapBoxViewModel
   public bool IsPackageGroup => PackageGroupId is not null;
 
   /// <summary>
+  /// How a region's box is drawn; null for any other box.
+  /// </summary>
+  public RegionLookDto? RegionLook { get; }
+
+  /// <summary>
+  /// Whether the box is a region.
+  /// </summary>
+  public bool IsRegion => RegionLook is not null;
+
+  /// <summary>
+  /// The region's ID when the box is a region; otherwise null.
+  /// </summary>
+  public ItemId? RegionId => Node?.Owner.RegionId;
+
+  /// <summary>
   /// Whether the box stands for the system's own code: a build unit (on a component's level, an
   /// own build unit's box is named by its ID and always has a <see cref="Status"/>), or a
   /// namespace, folder, file, type or member of one. Not packages, package groups, their
@@ -373,7 +408,8 @@ public sealed class MapBoxViewModel
   public bool IsFlowCollapsed { get; }
 
   /// <summary>
-  /// Whether the box has a +/− toggle: a code box with contents, or a flow node with steps under it.
+  /// Whether the box has a +/− toggle: a region, a code box with contents, or a flow node with steps
+  /// under it.
   /// </summary>
   public bool HasToggle => CanExpand && (Node is not null || FlowPath is not null);
 
@@ -516,6 +552,21 @@ public sealed class MapBoxViewModel
     if (owner.PackageGroupId is ItemId groupId)
     {
       return PackageGroupKeyPrefix + groupId.Value;
+    }
+
+    if (owner.RegionId is ItemId regionId)
+    {
+      return RegionKeyPrefix + regionId.Value;
+    }
+
+    if (owner.ExternalSystemId is ItemId externalSystemId)
+    {
+      return ExternalSystemKeyPrefix + externalSystemId.Value;
+    }
+
+    if (owner.SystemId is ItemId systemId)
+    {
+      return SystemKeyPrefix + systemId.Value;
     }
 
     return PackageKeyPrefix + owner.PackageKey;

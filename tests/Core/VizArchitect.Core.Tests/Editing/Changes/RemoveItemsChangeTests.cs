@@ -69,6 +69,41 @@ public class RemoveItemsChangeTests
     Assert.Equal(ItemKind.ExternalSystem, change.Summary.ItemKind);
   }
 
+  [Fact]
+  public void ApplyTo_WithRegions_RemovesThemInOneChange()
+  {
+    // Given
+    SoftwareSystem system = Shop();
+    ItemId outerId = ItemId.Parse("outer");
+    ItemId innerId = ItemId.Parse("inner");
+    ItemId otherId = ItemId.Parse("other");
+    AddRegion(system, outerId, null);
+    AddRegion(system, innerId, outerId);
+    AddRegion(system, otherId, null);
+    RemoveItemsChange change = new RemoveItemsChange(new[]
+    {
+      PlanItemRef.ForRegion(outerId),
+      PlanItemRef.ForRegion(innerId),
+      PlanItemRef.ForExternalSystem(PaymentsId),
+    });
+
+    // When
+    change.ApplyTo(system);
+
+    // Then
+    Assert.Equal(otherId, Assert.Single(system.Regions).Id);
+    Assert.Empty(system.ExternalSystems);
+    Assert.Empty(change.Refused);
+    Assert.Equal(new[] { "outer", "Payments" }, change.Summary!.ItemNames);
+    Assert.Equal(new[] { ItemRef.ForRegion(outerId), ItemRef.ForRegion(innerId), ItemRef.ForExternalSystem(PaymentsId) }, change.FilesToDelete);
+  }
+
+  private static void AddRegion(SoftwareSystem system, ItemId id, ItemId? parentId)
+  {
+    Region region = new Region(id, id.Value, RegionColor.Parse("#F8BBD0"), MapLevelKey.ForSystem()) { Shape = RegionShape.Circle, ParentId = parentId };
+    system.AddRegion(region);
+  }
+
   private static SoftwareSystem Shop()
   {
     SoftwareSystem system = new SoftwareSystem(ItemId.Parse("shop"), "Shop", null);

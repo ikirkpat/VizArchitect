@@ -18,6 +18,7 @@ namespace VizArchitect.Core.CodeMaps;
 /// Whether, below a build unit or a node in one, other build units and the links to and from them
 /// are shown. The component level always shows them.
 /// </param>
+/// <param name="ShowsRegions">Whether the level shows its regions, with the nodes placed in them inside.</param>
 public sealed record CodeMapQuery(
   CodeScope Scope,
   IReadOnlyCollection<CodeBoxKey> Expanded,
@@ -25,4 +26,5 @@ public sealed record CodeMapQuery(
   CodeGrouping Grouping,
   bool ShowsExternalPackages = true,
   bool ShowsOtherBuildUnits = true,
-  IReadOnlyCollection<CodeBoxKey>? Collapsed = null);
+  IReadOnlyCollection<CodeBoxKey>? Collapsed = null,
+  bool ShowsRegions = false);

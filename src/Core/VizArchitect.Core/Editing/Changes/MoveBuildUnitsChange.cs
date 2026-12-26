@@ -9,7 +9,7 @@ namespace VizArchitect.Core.Editing.Changes;
 /// A build unit's file name carries its component's ID, so the next save writes each moved build
 /// unit's file (and code file) under the new component and deletes the old ones, and rewrites the
 /// files of build units whose links point at a moved one, the code files whose code links end in
-/// one, and the package groups whose home followed one.
+/// one, the package groups whose home followed one, and the regions one left.
 /// </summary>
 public sealed class MoveBuildUnitsChange : ISystemChange
 {
@@ -43,12 +43,14 @@ public sealed class MoveBuildUnitsChange : ISystemChange
     IReadOnlyList<BuildUnitKey> moving = system.MovesNeeded(buildUnits, toComponentId);
     List<BuildUnit> before = moving.Select(key => system.BuildUnitWithId(key.ComponentId, key.Id)).ToList();
     List<PackageGroup> groupsBefore = system.PackageGroups.ToList();
+    List<Region> regionsBefore = system.Regions.ToList();
 
     system.MoveBuildUnits(buildUnits, toComponentId);
 
     List<BuildUnit> after = before.Select(buildUnit => system.BuildUnitWithId(toComponentId, buildUnit.Id)).ToList();
     filesToDelete = OldFilesOf(before);
-    filesToWrite = NewFilesOf(system, after, groupsBefore);
+    IEnumerable<ItemRef> regionFiles = RegionFiles.OfRegionsThatChanged(regionsBefore, system.Regions);
+    filesToWrite = NewFilesOf(system, after, groupsBefore).Concat(regionFiles).ToList();
 
     List<string> names = before.Select(buildUnit => buildUnit.Name).ToList();
     string targetName = system.ComponentWithId(toComponentId).Name;

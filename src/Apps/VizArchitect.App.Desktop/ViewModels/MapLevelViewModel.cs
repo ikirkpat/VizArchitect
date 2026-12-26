@@ -51,7 +51,11 @@ public abstract partial class MapLevelViewModel : ObservableObject
   private int reloadNumber;
   private readonly CommentMenu commentMenu;
   private readonly RegionMenu regionMenu;
+  private readonly RegionMoves regionMoves;
   private IReadOnlyList<MapMenuItemViewModel>? ownMapMenuItems;
+  private MenuWithRegionItems? lastMenuWithRegionItems;
+  private RegionTargetsDto? regionTargets;
+  private int regionDragNumber;
 
   /// <summary>
   /// Creates a level of the open system's map whose boxes have no code to open.
@@ -67,7 +71,8 @@ public abstract partial class MapLevelViewModel : ObservableObject
     Selection = new MapSelection(() => AllBoxes, () => Lines);
     Selection.Changed += OnSelectionObjectChanged;
     commentMenu = new CommentMenu(openSystem, dialogs, SelectionPlace, InsidePlace);
-    regionMenu = new RegionMenu(openSystem, dialogs, activity, () => ScopeRef, () => MenuSpot, CanEdit);
+    regionMenu = new RegionMenu(openSystem, dialogs, activity, () => ScopeRef, () => MenuSpot, SelectedRegionItems, SubRegionsShownInSelected, CanEdit);
+    regionMoves = new RegionMoves(openSystem, dialogs, activity);
     Comments = new CommentThreadsViewModel(openSystem, dialogs, activity, () => ThreadView, () => AllBoxes.ToList(), () => Lines.ToList(), TargetOf, TargetOf);
     Comments.ThreadRevealed += OnThreadRevealed;
     openSystem.Changed += OnOpenSystemChanged;
@@ -215,15 +220,14 @@ public abstract partial class MapLevelViewModel : ObservableObject
   }
 
   /// <summary>
-  /// Where on the map the empty-space menu was last opened, for what it adds to go there; null
-  /// before it's been opened.
+  /// Where a menu was last opened, for what it adds to go there; null before one's been opened.
   /// </summary>
   public MapDropSpot? MenuSpot { get; set; }
 
   /// <summary>
   /// The entries of the menu shown when a box on this level is right-clicked. With several shown
   /// items selected, the entries that act on all of them; otherwise the level's own, and Revert
-  /// Change when the open plan changes the selected box.
+  /// Change when the open plan changes the selected box. A region has its own.
   /// </summary>
   public IReadOnlyList<MapMenuItemViewModel> BoxMenuItems
   {
@@ -231,18 +235,18 @@ public abstract partial class MapLevelViewModel : ObservableObject
     {
       if (HasSeveralSelected())
       {
-        return commentMenu.WithSelectionItem(SelectionMenuItems);
+        return commentMenu.WithSelectionItem(WithRegionItems(SelectionMenuItems));
       }
 
       // The level's own list is kept as is when nothing is added, so the menu isn't rebuilt.
       MapBoxViewModel? box = Selection.SingleBox;
-      IReadOnlyList<MapMenuItemViewModel> items = WithShowConnectedNodes(LevelBoxMenuItems, box);
-      if (IsChangedByOpenPlan(box?.PlanLook) && box is not null && PlanItemOf(box) is not null)
+      if (box?.IsRegion == true)
       {
-        items = items.Append(new MapMenuItemViewModel(MapText.RevertChange, RevertSelectedBoxChangeCommand)).ToList();
+        return WithRevert(WithOpenAndExpand(regionMenu.RegionItems()), box);
       }
 
-      return commentMenu.WithSelectionItem(items);
+      IReadOnlyList<MapMenuItemViewModel> items = WithRegionItems(WithShowConnectedNodes(LevelBoxMenuItems, box));
+      return commentMenu.WithSelectionItem(WithRevert(items, box));
     }
   }
 
@@ -257,23 +261,59 @@ public abstract partial class MapLevelViewModel : ObservableObject
     {
       if (HasSeveralSelected())
       {
-        return commentMenu.WithSelectionItem(SelectionMenuItems);
+        return commentMenu.WithSelectionItem(WithRegionItems(SelectionMenuItems));
       }
 
       MapLineViewModel? line = Selection.SingleLine;
-      IReadOnlyList<MapMenuItemViewModel> items = LevelLineMenuItems;
+      bool isRegionConnection = IsRegionConnectionSelected();
+      IReadOnlyList<MapMenuItemViewModel> items = isRegionConnection ? RegionConnectionMenuItems() : LevelLineMenuItems;
       if (IsChangedByOpenPlan(line?.PlanLook) && line?.Link is not null)
       {
         items = items.Append(new MapMenuItemViewModel(MapText.RevertChange, RevertSelectedLineChangeCommand)).ToList();
       }
 
-      if (line is not null && TargetOf(line) is null)
+      if (isRegionConnection || (line is not null && TargetOf(line) is null))
       {
         return items;
       }
 
       return commentMenu.WithSelectionItem(items);
     }
+  }
+
+  private IReadOnlyList<MapMenuItemViewModel> WithOpenAndExpand(IReadOnlyList<MapMenuItemViewModel> regionItems)
+  {
+    if (regionItems.Count == 0)
+    {
+      return regionItems;
+    }
+
+    return new[]
+    {
+      new MapMenuItemViewModel(MapText.Open, OpenBoxCommand),
+      OpenInNewTabMenuItem(),
+      SplitToNewWindowMenuItem(),
+      ExpandOrCollapseMenuItem(),
+    }.Concat(regionItems).ToList();
+  }
+
+  private IReadOnlyList<MapMenuItemViewModel> WithRegionItems(IReadOnlyList<MapMenuItemViewModel> items)
+  {
+    IReadOnlyList<MapMenuItemViewModel> regionItems = regionMenu.NodeItems();
+    if (regionItems.Count == 0)
+    {
+      return items;
+    }
+
+    // The last list is kept while it's made of the same ones, so an open menu isn't rebuilt.
+    MenuWithRegionItems? last = lastMenuWithRegionItems;
+    if (last is null || !ReferenceEquals(last.Items, items) || !ReferenceEquals(last.RegionItems, regionItems))
+    {
+      last = new MenuWithRegionItems(items, regionItems, items.Concat(regionItems).ToList());
+      lastMenuWithRegionItems = last;
+    }
+
+    return last.All;
   }
 
   /// <summary>
@@ -434,8 +474,8 @@ public abstract partial class MapLevelViewModel : ObservableObject
   protected MapMenuItemViewModel SplitToNewWindowMenuItem() => new MapMenuItemViewModel(MapText.SplitToNewWindow, SplitSelectedToNewWindowCommand);
 
   /// <summary>
-  /// Opens a place in a new tab or a new window. Set by the map; null for a level on its own,
-  /// which opens every place in place.
+  /// Opens a place in a new tab or a new window, or a region in any way. Set by the map; null for a
+  /// level on its own, which opens every place in place, and no regions.
   /// </summary>
   public Action<MapPlace, OpenWay>? OpenElsewhere { get; set; }
 
@@ -457,28 +497,44 @@ public abstract partial class MapLevelViewModel : ObservableObject
   protected void OpenSelected(OpenWay way)
   {
     MapBoxViewModel? selected = Selection.SingleBox;
-    OpenBox(selected, way);
+    OpenItemOf(selected, way);
   }
+
+  // A region opens the same way on every level; anything else is up to the level.
+  private void OpenItemOf(MapBoxViewModel? box, OpenWay way)
+  {
+    if (RegionToOpen(box) is ItemId regionId)
+    {
+      OpenElsewhere?.Invoke(MapPlace.ForRegion(regionId), way);
+      return;
+    }
+
+    OpenBox(box, way);
+  }
+
+  private bool CanOpenItemOf(MapBoxViewModel? box) => RegionToOpen(box) is null ? CanOpenBox(box) : OpenElsewhere is not null;
+
+  private ItemId? RegionToOpen(MapBoxViewModel? box) => (box ?? Selection.SingleBox)?.RegionId;
 
   private bool CanOpenSelected()
   {
     MapBoxViewModel? selected = Selection.SingleBox;
 
-    return CanOpenBox(selected);
+    return CanOpenItemOf(selected);
   }
 
   private void OpenRequested(BoxOpenRequest? request)
   {
     MapBoxViewModel? box = request?.Box;
     OpenWay way = request?.Way ?? OpenWay.InPlace;
-    OpenBox(box, way);
+    OpenItemOf(box, way);
   }
 
   private bool CanOpenRequested(BoxOpenRequest? request)
   {
     MapBoxViewModel? box = request?.Box;
 
-    return CanOpenBox(box);
+    return CanOpenItemOf(box);
   }
 
   /// <summary>
@@ -517,7 +573,7 @@ public abstract partial class MapLevelViewModel : ObservableObject
 
   /// <summary>
   /// The source points a box's item has: where links can start from. None on levels whose items
-  /// can't be linked, and none while the level is read only.
+  /// can't be linked, and while the level is read only. A region has its own on every level.
   /// </summary>
   public IReadOnlyList<SourcePointDto> SourcePointsOf(MapBoxViewModel box)
   {
@@ -526,7 +582,7 @@ public abstract partial class MapLevelViewModel : ObservableObject
       return Array.Empty<SourcePointDto>();
     }
 
-    return ItemSourcePointsOf(box);
+    return box.IsRegion ? OpenSystem.SourcePointsOn(ItemKind.Region) : ItemSourcePointsOf(box);
   }
 
   /// <summary>
@@ -544,7 +600,7 @@ public abstract partial class MapLevelViewModel : ObservableObject
     Selection.Replace(box);
     LinkingViewModel linking = new LinkingViewModel(box, sourcePoint);
     Linking = linking;
-    _ = FillTargets(linking, LinkEndOf(box));
+    _ = FillTargets(linking, EndOf(box));
   }
 
   /// <summary>
@@ -555,10 +611,16 @@ public abstract partial class MapLevelViewModel : ObservableObject
 
   /// <summary>
   /// Takes in a palette entry dropped at <paramref name="spot"/>, on <paramref name="into"/>, on
-  /// <paramref name="onLine"/>, or on empty space, and gives where its draft goes once applied.
+  /// <paramref name="onLine"/>, or on empty space, and gives where its draft goes once applied. A
+  /// region is saved with its spot, so it isn't left pending.
   /// </summary>
   public PlanDraftPlace DropFromPalette(PaletteItemViewModel item, MapDropSpot spot, MapBoxViewModel? into, MapLineViewModel? onLine = null)
   {
+    if (item.Kind == PaletteItemKind.Region && ScopeRef is CodeScopeRef level)
+    {
+      return PlanDraftPlace.ForRegion(level, spot);
+    }
+
     PendingDropSpot = spot;
     return onLine is null ? DraftPlaceFor(item, into) : DraftPlaceOnLine(item, onLine);
   }
@@ -604,14 +666,15 @@ public abstract partial class MapLevelViewModel : ObservableObject
       return;
     }
 
-    LinkEndRef target = LinkEndOf(box);
+    LinkEndRef target = EndOf(box);
     IntegrationRef link = LinkFrom(linking, target, pair);
     await AddLink(link);
   }
 
   /// <summary>
   /// Finishes the link being drawn on empty space: asks for a new item there and links to it, or
-  /// makes nothing if the user backs out. Does nothing when no link is being drawn.
+  /// makes nothing if the user backs out. A link from a region is only cancelled, since a region
+  /// isn't added this way. Does nothing when no link is being drawn.
   /// </summary>
   public async Task FinishLinkingInEmptySpace()
   {
@@ -628,7 +691,7 @@ public abstract partial class MapLevelViewModel : ObservableObject
     }
 
     CancelLinking();
-    if (linking.Targets!.Pairs.Count == 0)
+    if (linking.Source.IsRegion || linking.Targets!.Pairs.Count == 0)
     {
       return;
     }
@@ -1080,19 +1143,6 @@ public abstract partial class MapLevelViewModel : ObservableObject
   protected virtual Task<LinkEndRef?> AddItemForLink() => Task.FromResult<LinkEndRef?>(null);
 
   /// <summary>
-  /// One line per pattern among these links, saying how many of them follow it. Shown in the
-  /// question asked before removing an item that has links.
-  /// </summary>
-  protected static IEnumerable<string> LinkCountLines(IEnumerable<IntegrationDto> links)
-  {
-    foreach (IGrouping<string, IntegrationDto> pattern in links.GroupBy(link => link.PatternName))
-    {
-      int count = pattern.Count();
-      yield return string.Format(CultureInfo.CurrentCulture, DialogText.LinkCountLineFormat, pattern.Key, count);
-    }
-  }
-
-  /// <summary>
   /// The line for a link, from its source's box to its target's box, labeled with its pattern.
   /// </summary>
   protected static MapLineViewModel LineFor(IntegrationDto integration)
@@ -1215,6 +1265,36 @@ public abstract partial class MapLevelViewModel : ObservableObject
   /// stands for neither. Core names the boxes on the call stack this way.
   /// </summary>
   protected virtual CodeBoxRef? BoxRefOf(MapBoxViewModel box) => box.Node;
+
+  /// <summary>
+  /// The item a box stands for when it's put in a region, or null for a box that can't be in one.
+  /// </summary>
+  protected virtual CodeBoxRef? RegionItemOf(MapBoxViewModel box) => BoxRefOf(box);
+
+  // The items of every shown selected box, or null when one can't be in a region.
+  private IReadOnlyList<CodeBoxRef>? SelectedRegionItems() => RegionItemsOf(Selection.ShownBoxes());
+
+  // How many sub-regions the level shows in the selected region.
+  private int SubRegionsShownInSelected()
+  {
+    return Selection.SingleBox?.Children.Count(child => child.RegionLook?.SubRegionOrder is not null) ?? 0;
+  }
+
+  private IReadOnlyList<CodeBoxRef>? RegionItemsOf(IEnumerable<MapBoxViewModel> boxes)
+  {
+    List<CodeBoxRef> items = new List<CodeBoxRef>();
+    foreach (MapBoxViewModel box in boxes)
+    {
+      if (RegionItemOf(box) is not CodeBoxRef item)
+      {
+        return null;
+      }
+
+      items.Add(item);
+    }
+
+    return items;
+  }
 
   /// <summary>
   /// Expand Diffs From Here, while a plan is open on a level that opens boxes in place and a
@@ -1399,7 +1479,7 @@ public abstract partial class MapLevelViewModel : ObservableObject
 
   /// <summary>
   /// The item a box stands for, to remove it with the rest of a selection; null when it can't be
-  /// removed on this level now.
+  /// removed on this level now. Never asked about a region, which every level can remove.
   /// </summary>
   protected virtual PlanItemRef? RemoveRefOf(MapBoxViewModel box) => null;
 
@@ -1444,6 +1524,11 @@ public abstract partial class MapLevelViewModel : ObservableObject
   /// <param name="idChanges">The ID changes since the last reload, oldest first.</param>
   protected MapBoxViewModel CodeBoxFor(CodeBoxDto box, IReadOnlyList<ItemIdChange> idChanges)
   {
+    if (box.Region is not null)
+    {
+      return RegionBoxFor(box, idChanges, child => CodeBoxFor(child, idChanges));
+    }
+
     if (box.Ref.Key is not null || box.Ref.Owner.PackageGroupId is not ItemId groupId)
     {
       return MapBoxViewModel.ForCode(box);
@@ -1459,6 +1544,109 @@ public abstract partial class MapLevelViewModel : ObservableObject
     ReplaceIn(expanded, previous, box.Ref);
     ReplaceIn(collapsed, previous, box.Ref);
     return MapBoxViewModel.ForCode(box, MapBoxViewModel.KeyOf(previous));
+  }
+
+  /// <summary>
+  /// The box for a region, with the boxes in it. After the region's ID changed, it keeps its spot.
+  /// </summary>
+  /// <param name="box">The region's box.</param>
+  /// <param name="idChanges">The ID changes since the last reload, oldest first.</param>
+  /// <param name="nodeBoxFor">Makes the level's own box for a node placed in it.</param>
+  protected MapBoxViewModel RegionBoxFor(
+    CodeBoxDto box,
+    IReadOnlyList<ItemIdChange> idChanges,
+    Func<CodeBoxDto, MapBoxViewModel> nodeBoxFor)
+  {
+    List<MapBoxViewModel> children = new List<MapBoxViewModel>();
+    foreach (CodeBoxDto child in box.Children)
+    {
+      children.Add(child.Region is null ? nodeBoxFor(child) : RegionBoxFor(child, idChanges, nodeBoxFor));
+    }
+
+    string? previousId = PreviousKeyOf(idChanges, ItemKind.Region, null, box.Ref.Owner.RegionId!);
+    if (previousId is null)
+    {
+      return MapBoxViewModel.ForRegion(box, null, children);
+    }
+
+    CodeBoxRef previous = CodeBoxRef.ForOwner(CodeOwnerRef.ForRegion(ItemId.Parse(previousId)));
+    return MapBoxViewModel.ForRegion(box, MapBoxViewModel.KeyOf(previous), children);
+  }
+
+  /// <summary>
+  /// The boxes of a level that names its items' boxes by their IDs: its regions with the items
+  /// placed in them, then every item that isn't in one. Items in a closed region aren't shown.
+  /// </summary>
+  /// <param name="map">The code map Core gave.</param>
+  /// <param name="idChanges">The ID changes since the last reload, oldest first.</param>
+  /// <param name="items">A box for every item on the level, in order.</param>
+  /// <param name="keyOf">The key of the item box a code box stands for.</param>
+  protected IReadOnlyList<MapBoxViewModel> PlacedInRegions(
+    CodeMapDto map,
+    IReadOnlyList<ItemIdChange> idChanges,
+    IReadOnlyList<MapBoxViewModel> items,
+    Func<CodeBoxRef, string> keyOf)
+  {
+    Dictionary<string, MapBoxViewModel> itemsByKey = items.ToDictionary(item => item.Key);
+    HashSet<string> placedKeys = new HashSet<string>();
+    List<MapBoxViewModel> boxes = new List<MapBoxViewModel>();
+    foreach (CodeBoxDto region in map.Boxes.Where(box => box.Region is not null))
+    {
+      boxes.Add(RegionBoxFor(region, idChanges, PlacedBoxFor));
+    }
+
+    HashSet<string> hiddenKeys = HiddenInClosedRegions(map, items, keyOf);
+    boxes.AddRange(items.Where(item => !placedKeys.Contains(item.Key) && !hiddenKeys.Contains(item.Key)));
+    return boxes;
+
+    MapBoxViewModel PlacedBoxFor(CodeBoxDto node)
+    {
+      string key = keyOf(node.Ref);
+      if (!itemsByKey.TryGetValue(key, out MapBoxViewModel? item))
+      {
+        return CodeBoxFor(node, idChanges);
+      }
+
+      placedKeys.Add(key);
+      return item;
+    }
+  }
+
+  // Core leaves out only the items a closed region hides, so with one closed, they're the ones it didn't give.
+  private static HashSet<string> HiddenInClosedRegions(CodeMapDto map, IReadOnlyList<MapBoxViewModel> items, Func<CodeBoxRef, string> keyOf)
+  {
+    if (!map.Boxes.Any(HoldsAClosedRegion))
+    {
+      return new HashSet<string>();
+    }
+
+    HashSet<string> givenKeys = map.Boxes.SelectMany(ItemsIn).Select(box => keyOf(box.Ref)).ToHashSet();
+    return items.Select(item => item.Key).Where(key => !givenKeys.Contains(key)).ToHashSet();
+  }
+
+  private static bool HoldsAClosedRegion(CodeBoxDto box) => box.Region is not null && (!box.IsExpanded || box.Children.Any(HoldsAClosedRegion));
+
+  /// <summary>
+  /// The box itself, or, when it's a region, everything placed in it, however deep.
+  /// </summary>
+  protected static IEnumerable<CodeBoxDto> ItemsIn(CodeBoxDto box)
+  {
+    return box.Region is null ? new[] { box } : box.Children.SelectMany(ItemsIn);
+  }
+
+  /// <summary>
+  /// Reads a code map, or an empty one when Core refuses it.
+  /// </summary>
+  protected CodeMapDto CodeMapOrEmpty(CodeMapRequest request)
+  {
+    try
+    {
+      return OpenSystem.CodeMapFor(request);
+    }
+    catch (DomainRuleException)
+    {
+      return new CodeMapDto(Array.Empty<CodeBoxDto>(), Array.Empty<CodeLineDto>(), Array.Empty<CodeCrumbDto>());
+    }
   }
 
   /// <summary>
@@ -1606,22 +1794,186 @@ public abstract partial class MapLevelViewModel : ObservableObject
       return;
     }
 
-    if (target is not null && !target.IsExpanded)
-    {
-      expanded.Add(target.Node!.Value);
-      collapsed.Remove(target.Node!.Value);
-    }
-
     try
     {
       ItemId? groupId = target?.PackageGroupId;
       CodeScopeRef? home = FindScope;
+      List<CodeBoxRef> packages = shown
+        .Where(box => packageKeys.Contains(box.Key) && box.PackageName is not null && box.Node is not null)
+        .Select(box => box.Node!.Value)
+        .ToList();
+      if (target is not null && !await regionMoves.ConfirmDrops(packages, target.Node!.Value))
+      {
+        return;
+      }
+
+      if (target is not null && !target.IsExpanded)
+      {
+        expanded.Add(target.Node!.Value);
+        collapsed.Remove(target.Node!.Value);
+      }
+
       await Activity.WriteInBackground(() => OpenSystem.MovePackagesToGroup(names, groupId, home));
     }
     catch (DomainRuleException exception)
     {
       await Dialogs.ShowError(exception.Message);
     }
+  }
+
+  /// <summary>
+  /// Asks before build units move into a component that's in a region, when some would leave their own
+  /// regions. Gives whether to go on.
+  /// </summary>
+  /// <exception cref="DomainRuleException">Core can't read the move.</exception>
+  protected Task<bool> ConfirmBuildUnitDrops(IReadOnlyList<BuildUnitRef> buildUnits, ItemId componentId)
+  {
+    List<CodeBoxRef> nodes = buildUnits
+      .Select(buildUnit => CodeBoxRef.ForOwner(CodeOwnerRef.ForBuildUnit(buildUnit.ComponentId, buildUnit.Id)))
+      .ToList();
+    return regionMoves.ConfirmDrops(nodes, CodeBoxRef.ForOwner(CodeOwnerRef.ForComponent(componentId)));
+  }
+
+  /// <summary>
+  /// Starts a drag of boxes: asks Core, aside, which regions they may go in, so
+  /// <see cref="IsRegionRefused"/> can answer while the drag goes on. Does nothing when a dragged box
+  /// can't be in a region.
+  /// </summary>
+  /// <param name="keys">The keys of the dragged boxes.</param>
+  public async Task StartRegionDrag(IReadOnlyList<string> keys)
+  {
+    regionTargets = null;
+    int number = ++regionDragNumber;
+    if (!CanEdit() || !AllBoxes.Any(box => box.IsRegion) || RegionItemsWithKeys(keys) is not IReadOnlyList<CodeBoxRef> items)
+    {
+      return;
+    }
+
+    try
+    {
+      RegionTargetsDto targets = await Activity.RunAside(() => OpenSystem.RegionTargetsFor(items));
+      if (number == regionDragNumber)
+      {
+        regionTargets = targets;
+      }
+    }
+    catch (DomainRuleException)
+    {
+      // An item that's gone gives no answer; the drop checks again.
+    }
+  }
+
+  /// <summary>
+  /// Whether Core refuses to put the dragged boxes in a region. False until it has answered
+  /// <see cref="StartRegionDrag"/>.
+  /// </summary>
+  /// <param name="regionKey">The key of the region's box.</param>
+  public bool IsRegionRefused(string regionKey)
+  {
+    ItemId? regionId = RegionIdOf(regionKey);
+    return regionId is not null && regionTargets?.RefusedReasons.GetValueOrDefault(regionId) is not null;
+  }
+
+  /// <summary>
+  /// Whether Core refuses to put the dragged region in a hollow one's middle. False until it has
+  /// answered <see cref="StartRegionDrag"/>.
+  /// </summary>
+  /// <param name="regionKey">The key of the hollow region's box.</param>
+  public bool IsMiddleRefused(string regionKey)
+  {
+    ItemId? regionId = RegionIdOf(regionKey);
+    return regionId is not null && regionTargets?.MiddleRefusedReasons.GetValueOrDefault(regionId) is not null;
+  }
+
+  /// <summary>
+  /// Forgets what Core said about a drag that ended.
+  /// </summary>
+  public void EndRegionDrag()
+  {
+    regionTargets = null;
+    regionDragNumber++;
+  }
+
+  /// <summary>
+  /// Puts the items whose boxes were dropped on a region in it, or takes them out of theirs, and ends
+  /// the drag. On an opened region's level, empty space is in that region. Does nothing in read-only mode, or when a box can't be in a region; a refusal is shown
+  /// as an error. Gives whether they moved.
+  /// </summary>
+  /// <param name="keys">The keys of the dropped boxes.</param>
+  /// <param name="regionKey">The key of the region's box; null to take them out.</param>
+  /// <param name="places">Where the regions among them were dropped; null leaves that to the map's layout.</param>
+  public async Task<bool> DropInRegion(IReadOnlyList<string> keys, string? regionKey, IReadOnlyList<RegionPlaceDto>? places = null)
+  {
+    EndRegionDrag();
+    MapBoxViewModel? region = AllBoxes.FirstOrDefault(box => box.Key == regionKey);
+    bool isRegionGone = regionKey is not null && region?.RegionId is null;
+    if (!CanEdit() || isRegionGone || ScopeRef is not CodeScopeRef level || RegionItemsWithKeys(keys) is not IReadOnlyList<CodeBoxRef> items)
+    {
+      return false;
+    }
+
+    ItemId? regionId = region?.RegionId ?? level.Box?.Owner.RegionId;
+    return await regionMoves.Move(items, regionId, level, places ?? Array.Empty<RegionPlaceDto>());
+  }
+
+  /// <summary>
+  /// Puts a region dropped on a hollow one's middle in it, and ends the drag. Asks first when that
+  /// removes connections. Does nothing in read-only mode; a refusal is shown as an error. Gives whether
+  /// it moved.
+  /// </summary>
+  /// <param name="key">The key of the dropped region's box.</param>
+  /// <param name="outerKey">The key of the hollow region's box.</param>
+  public async Task<bool> DropInMiddle(string key, string outerKey)
+  {
+    EndRegionDrag();
+    if (!CanEdit() || ScopeRef is not CodeScopeRef level || RegionIdOf(key) is not ItemId id || RegionIdOf(outerKey) is not ItemId outerId)
+    {
+      return false;
+    }
+
+    return await regionMoves.Surround(id, outerId, level);
+  }
+
+  /// <summary>
+  /// Gives a sub-region a new place among the others on this level, and ends the drag. Does nothing in
+  /// read-only mode; a refusal is shown as an error. Gives whether it moved.
+  /// </summary>
+  /// <param name="key">The key of the sub-region's box.</param>
+  /// <param name="afterKey">The key of the one it goes after; null to go first.</param>
+  public async Task<bool> MoveSubRegion(string key, string? afterKey)
+  {
+    EndRegionDrag();
+    if (!CanEdit() || ScopeRef is not CodeScopeRef level || RegionIdOf(key) is not ItemId id)
+    {
+      return false;
+    }
+
+    ItemId? afterId = RegionIdOf(afterKey);
+    return await regionMoves.Write(() => OpenSystem.MoveSubRegion(id, afterId, level));
+  }
+
+  /// <summary>
+  /// Saves where regions were dragged to on this level, and how they were sized and turned, as one
+  /// change. Does nothing in read-only mode; a refusal is shown as an error. Gives whether they were
+  /// saved.
+  /// </summary>
+  /// <param name="places">The arrangements.</param>
+  public async Task<bool> ArrangeRegions(IReadOnlyList<RegionPlaceDto> places)
+  {
+    EndRegionDrag();
+    if (!CanEdit() || places.Count == 0 || ScopeRef is not CodeScopeRef level)
+    {
+      return false;
+    }
+
+    return await regionMoves.Write(() => OpenSystem.ArrangeRegions(level, places));
+  }
+
+  private ItemId? RegionIdOf(string? key) => AllBoxes.FirstOrDefault(box => box.Key == key)?.RegionId;
+
+  private IReadOnlyList<CodeBoxRef>? RegionItemsWithKeys(IReadOnlyList<string> keys)
+  {
+    return RegionItemsOf(AllBoxes.Where(box => keys.Contains(box.Key)).ToList());
   }
 
   /// <summary>
@@ -1689,21 +2041,28 @@ public abstract partial class MapLevelViewModel : ObservableObject
 
   /// <summary>
   /// Removes the selection. One item goes through the level's own remove, which asks first for a
-  /// box; several go together as one change, without asking, and any a rule refuses are shown as
-  /// an error. Bound to the Delete and Backspace keys.
+  /// box; several go together as one change, without asking, unless regions nested in them go too. Any
+  /// a rule refuses are shown as an error. Bound to the Delete and Backspace keys.
   /// </summary>
   [RelayCommand(CanExecute = nameof(CanRemoveSelection))]
   private async Task RemoveSelected()
   {
     if (!HasSeveralSelected())
     {
-      await RemoveOneCommand.ExecuteAsync(null);
+      await RemoveCommandForOne().ExecuteAsync(null);
+      return;
+    }
+
+    IReadOnlyList<PlanItemRef> items = RemoveRefsOfSelection()!;
+    List<ItemId> regionIds = items.Where(item => item.Kind == ItemKind.Region && item.Link is null).Select(item => item.Id!).ToList();
+    if (regionIds.Count > 0)
+    {
+      await regionMoves.Remove(regionIds, () => OpenSystem.RemoveItems(items));
       return;
     }
 
     try
     {
-      IReadOnlyList<PlanItemRef> items = RemoveRefsOfSelection()!;
       await Activity.WriteInBackground(() => OpenSystem.RemoveItems(items));
     }
     catch (DomainRuleException exception)
@@ -1720,7 +2079,7 @@ public abstract partial class MapLevelViewModel : ObservableObject
   private async Task MoveToComponent()
   {
     IReadOnlyList<BuildUnitRef> buildUnits = SelectedBuildUnits()!;
-    MoveToComponentDialogViewModel dialog = new MoveToComponentDialogViewModel(OpenSystem, buildUnits);
+    MoveToComponentDialogViewModel dialog = new MoveToComponentDialogViewModel(OpenSystem, buildUnits, regionMoves);
     dialog.Activity = Activity;
     await Dialogs.ShowDialog(dialog);
   }
@@ -1752,11 +2111,29 @@ public abstract partial class MapLevelViewModel : ObservableObject
   {
     if (!HasSeveralSelected())
     {
-      return RemoveOneCommand.CanExecute(null);
+      return RemoveCommandForOne().CanExecute(null);
     }
 
     return RemoveRefsOfSelection() is not null && Linking is null && CanEdit();
   }
+
+  private IReadOnlyList<MapMenuItemViewModel> RegionConnectionMenuItems()
+  {
+    return new[] { new MapMenuItemViewModel(MapText.RemoveIntegration, RemoveIntegrationCommand) };
+  }
+
+  // A region, and a connection between regions, are removed the same way on every level.
+  private IAsyncRelayCommand RemoveCommandForOne()
+  {
+    if (Selection.SingleBox?.IsRegion == true)
+    {
+      return regionMenu.RemoveCommand;
+    }
+
+    return IsRegionConnectionSelected() ? RemoveIntegrationCommand : RemoveOneCommand;
+  }
+
+  private bool IsRegionConnectionSelected() => Selection.SingleLine?.Link?.Source.Kind == ItemKind.Region;
 
   // Every shown selected box's item and hand-made line's link, or null when one can't be removed.
   private IReadOnlyList<PlanItemRef>? RemoveRefsOfSelection()
@@ -1764,7 +2141,8 @@ public abstract partial class MapLevelViewModel : ObservableObject
     List<PlanItemRef> items = new List<PlanItemRef>();
     foreach (MapBoxViewModel box in Selection.ShownBoxes())
     {
-      if (RemoveRefOf(box) is not PlanItemRef item)
+      PlanItemRef? ownItem = box.IsRegion ? PlanItemRef.ForRegion(box.Node!.Value.Owner.RegionId!) : RemoveRefOf(box);
+      if (ownItem is not PlanItemRef item)
       {
         return null;
       }
@@ -1816,6 +2194,17 @@ public abstract partial class MapLevelViewModel : ObservableObject
     }
   }
 
+  // The box's menu, with Revert Change when the open plan changes it.
+  private IReadOnlyList<MapMenuItemViewModel> WithRevert(IReadOnlyList<MapMenuItemViewModel> items, MapBoxViewModel? box)
+  {
+    if (box is null || !IsChangedByOpenPlan(box.PlanLook) || PlanItemOf(box) is null)
+    {
+      return items;
+    }
+
+    return items.Append(new MapMenuItemViewModel(MapText.RevertChange, RevertSelectedBoxChangeCommand)).ToList();
+  }
+
   private bool HasSeveralSelected() => Selection.ShownBoxes().Count + Selection.ShownLines().Count > 1;
 
   private bool IsChangedByOpenPlan(PlanLook? look) => OpenSystem.OpenPlanId is not null && look is PlanLook shown && shown != PlanLook.None;
@@ -1844,7 +2233,7 @@ public abstract partial class MapLevelViewModel : ObservableObject
     ExpandDiffsFromHereCommand.NotifyCanExecuteChanged();
     HideEverythingElseCommand.NotifyCanExecuteChanged();
     MoveToComponentCommand.NotifyCanExecuteChanged();
-    regionMenu.AddRegionCommand.NotifyCanExecuteChanged();
+    regionMenu.NotifyCanExecuteChanged();
     OnSelectionChanged();
   }
 
@@ -2464,9 +2853,15 @@ public abstract partial class MapLevelViewModel : ObservableObject
     CancelLinking();
   }
 
+  // A region is the same link end on every level; what any other box is depends on the level.
+  private LinkEndRef EndOf(MapBoxViewModel box)
+  {
+    return box.RegionId is ItemId regionId ? LinkEndRef.ForRegion(regionId) : LinkEndOf(box);
+  }
+
   private IntegrationRef LinkFrom(LinkingViewModel linking, LinkEndRef target, LinkPairDto pair)
   {
-    LinkEndRef source = LinkEndOf(linking.Source);
+    LinkEndRef source = EndOf(linking.Source);
 
     return new IntegrationRef(
       source,
@@ -2559,4 +2954,10 @@ public abstract partial class MapLevelViewModel : ObservableObject
       return Pairs.Contains((line.SourceKey, line.TargetKey));
     }
   }
+
+  // A level's menu entries with the region ones after them.
+  private sealed record MenuWithRegionItems(
+    IReadOnlyList<MapMenuItemViewModel> Items,
+    IReadOnlyList<MapMenuItemViewModel> RegionItems,
+    IReadOnlyList<MapMenuItemViewModel> All);
 }

@@ -1,0 +1,53 @@
+<views:RuleCheckedDialog xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:text="using:VizArchitect.App.Desktop.Text"
+        xmlns:vm="using:VizArchitect.App.Desktop.ViewModels"
+        xmlns:views="using:VizArchitect.App.Desktop.Views"
+        x:Class="VizArchitect.App.Desktop.Views.MoveToRegionDialog"
+        x:DataType="vm:MoveToRegionDialogViewModel"
+        Title="{x:Static text:DialogText.MoveToRegionTitle}"
+        Width="560"
+        Height="520"
+        WindowStartupLocation="CenterOwner">
+  <DockPanel Margin="16">
+    <TextBox x:Name="SearchBox"
+             DockPanel.Dock="Top"
+             PlaceholderText="{x:Static text:DialogText.MoveToRegionSearchPlaceholder}"
+             Text="{Binding SearchText}" />
+    <TextBlock DockPanel.Dock="Top"
+               Margin="0,8"
+               TextWrapping="Wrap"
+               Text="{x:Static text:DialogText.MoveToRegionHint}" />
+    <StackPanel DockPanel.Dock="Bottom"
+                Margin="0,8,0,0"
+                Orientation="Horizontal"
+                HorizontalAlignment="Right"
+                Spacing="8">
+      <Button Content="{x:Static text:DialogText.Move}" IsDefault="True" Click="OnOk" />
+      <Button Content="{x:Static text:DialogText.Cancel}" IsCancel="True" Click="OnCancel" />
+    </StackPanel>
+    <TextBlock DockPanel.Dock="Bottom"
+               Margin="0,8,0,0"
+               Text="{Binding ErrorMessage}"
+               Foreground="Firebrick"
+               TextWrapping="Wrap"
+               IsVisible="{Binding ErrorMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+    <ListBox x:Name="ChoiceList"
+             ItemsSource="{Binding Choices}"
+             SelectedItem="{Binding SelectedChoice}"
+             DoubleTapped="OnChoiceDoubleTapped">
+      <ListBox.ItemTemplate>
+        <DataTemplate x:DataType="vm:RegionChoice">
+          <StackPanel Background="Transparent">
+            <TextBlock FontWeight="SemiBold" Text="{Binding Name}" />
+            <TextBlock Foreground="Gray"
+                       FontSize="11"
+                       TextWrapping="Wrap"
+                       IsVisible="{Binding RefusedReason, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                       Text="{Binding RefusedReason}" />
+          </StackPanel>
+        </DataTemplate>
+      </ListBox.ItemTemplate>
+    </ListBox>
+  </DockPanel>
+</views:RuleCheckedDialog>

@@ -39,7 +39,7 @@ public static class BoxFolding
     return CanBeInARun(box.Children[0], lineEndKeys);
   }
 
-  // An expanded box showing something, that isn't a package group or a line's end.
+  // An expanded box showing something, that isn't a package group, a region or a line's end.
   private static bool CanBeInARun(MapBoxViewModel box, IReadOnlySet<string> lineEndKeys)
   {
     if (!box.IsExpanded || box.Children.Count == 0)
@@ -47,6 +47,6 @@ public static class BoxFolding
       return false;
     }
 
-    return !box.IsPackageGroup && !lineEndKeys.Contains(box.Key);
+    return !box.IsPackageGroup && !box.IsRegion && !lineEndKeys.Contains(box.Key);
   }
 }

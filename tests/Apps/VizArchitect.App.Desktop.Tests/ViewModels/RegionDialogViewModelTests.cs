@@ -53,6 +53,29 @@ public class RegionDialogViewModelTests
   }
 
   [Fact]
+  public async Task ForAddSubRegion_AsksForNoShape()
+  {
+    // Given
+    FakeOpenSystem openSystem = FakeOpenSystem.NewSystem();
+    ItemId outerId = ItemId.Parse("outer");
+    openSystem.AddRegion(outerId, "Outer", null, RegionShape.Circle, false, null, null, null, Level, null);
+    RegionDialogViewModel dialog = RegionDialogViewModel.ForAddSubRegion(openSystem, Level, outerId);
+    dialog.IdText = "part";
+    dialog.Name = "Part";
+
+    // When
+    bool isClosing = await dialog.Confirm();
+
+    // Then
+    Assert.True(isClosing);
+    Assert.False(dialog.AsksForShape);
+    Assert.Equal(DialogText.AddSubRegionTitle, dialog.Title);
+    RegionDto part = openSystem.Current.Regions.Single(region => region.Id == ItemId.Parse("part"));
+    Assert.True(part.IsSubRegion);
+    Assert.Equal(outerId, part.ParentId);
+  }
+
+  [Fact]
   public async Task Accept_WhenCoreRefuses_ShowsTheReasonAndStaysOpen()
   {
     // Given
@@ -70,5 +93,30 @@ public class RegionDialogViewModelTests
     Assert.False(isClosing);
     Assert.Equal(reason, dialog.ErrorMessage);
     Assert.Empty(openSystem.Current.Regions);
+  }
+
+  [Fact]
+  public async Task ForEdit_ASubRegion_HasNoShapeChoice()
+  {
+    // Given
+    FakeOpenSystem openSystem = FakeOpenSystem.NewSystem();
+    ItemId outerId = ItemId.Parse("outer");
+    openSystem.AddRegion(outerId, "Outer", null, RegionShape.Circle, true, null, null, null, Level, null);
+    openSystem.AddSubRegion(ItemId.Parse("part"), "Part", null, null, outerId, Level);
+    RegionDialogViewModel ofPart = RegionDialogViewModel.ForEdit(openSystem, openSystem.Current.Regions[1]);
+    RegionDialogViewModel ofOuter = RegionDialogViewModel.ForEdit(openSystem, openSystem.Current.Regions[0]);
+    ofPart.Name = "Ports";
+
+    // When
+    bool isClosing = await ofPart.Confirm();
+
+    // Then
+    Assert.True(isClosing);
+    Assert.False(ofPart.AsksForShape);
+    RegionDto part = openSystem.Current.Regions[1];
+    Assert.Equal(("Ports", null, true), (part.Name, part.Shape, part.IsSubRegion));
+    Assert.True(ofOuter.AsksForShape);
+    Assert.Equal(DialogText.EditRegionTitle, ofOuter.Title);
+    Assert.Equal(("outer", "Outer", RegionShape.Circle, true), (ofOuter.IdText, ofOuter.Name, ofOuter.SelectedShape.Shape, ofOuter.IsHollow));
   }
 }

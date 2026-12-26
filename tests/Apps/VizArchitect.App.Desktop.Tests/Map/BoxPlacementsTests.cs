@@ -1,3 +1,4 @@
+using VizArchitect.App.Desktop.Tests.Fakes;
 using Avalonia;
 using VizArchitect.App.Desktop.Map;
 using VizArchitect.App.Desktop.ViewModels;
@@ -817,5 +818,144 @@ public class BoxPlacementsTests
   private static FlowNodeDto FlowNode(string path, string name)
   {
     return new FlowNodeDto(path, "step:" + path, FlowNodeKind.MemberUse, name, null, null, null, Array.Empty<FlowBranchDto>(), null, false, false, null, null, null);
+  }
+
+  [Fact]
+  public void Sync_KeepsASavedRegionAtItsSpotAndLaysTheRestAroundIt()
+  {
+    // Given
+    RegionArrangementDto arrangement = new RegionArrangementDto(X: 500, Y: 300, Width: 400, Height: 400);
+    RegionLookDto look = new RegionLookDto(RegionShape.Circle, false, RegionBoxes.Color, arrangement, null, null);
+    CodeBoxDto orders = RegionBoxes.Box(CodeOwnerRef.ForComponent(ItemId.Parse("orders")), "Orders");
+    MapBoxViewModel region = MapBoxViewModel.ForCode(RegionBoxes.WithLook("domain", look, orders));
+    MapBoxViewModel billing = new MapBoxViewModel(ItemId.Parse("billing"), "Billing");
+    BoxPlacements placements = new BoxPlacements();
+
+    // When
+    placements.Sync(new[] { region, billing });
+
+    // Then
+    Rect domain = placements.All[region.Key];
+    Assert.Equal(500, domain.Center.X, 3);
+    Assert.Equal(300, domain.Center.Y, 3);
+    Assert.True(domain.Width >= 400);
+    Assert.True(domain.Contains(placements.All[region.Children[0].Key]));
+    Assert.False(domain.Intersects(placements.All["billing"]));
+  }
+
+  [Fact]
+  public void Sync_ARegionWithNoSavedSpot_StaysWhereItWasLaidOut()
+  {
+    // Given
+    MapBoxViewModel region = MapBoxViewModel.ForCode(RegionBoxes.Circle("domain"));
+    BoxPlacements placements = new BoxPlacements();
+    placements.Sync(new[] { region });
+    Rect before = placements.All[region.Key];
+
+    // When
+    placements.Sync(new[] { new MapBoxViewModel(ItemId.Parse("billing"), "Billing"), region });
+
+    // Then
+    Assert.Equal(before, placements.All[region.Key]);
+  }
+
+  [Fact]
+  public void Sync_ABoxOpenInARegion_KeepsItsContentsInside()
+  {
+    // Given
+    CodeOwnerRef api = CodeOwnerRef.ForBuildUnit(ItemId.Parse("orders"), ItemId.Parse("api"));
+    CodeBoxDto type = RegionBoxes.Box(api, "Order") with { Ref = CodeBoxRef.ForNode(api, CodeKey.Parse("T:Shop.Order")) };
+    CodeBoxDto open = RegionBoxes.Box(api, "Api", type) with { CanExpand = true, IsExpanded = true };
+    MapBoxViewModel region = MapBoxViewModel.ForCode(RegionBoxes.Circle("domain", open));
+    BoxPlacements placements = new BoxPlacements();
+
+    // When
+    placements.Sync(new[] { region });
+
+    // Then
+    MapBoxViewModel unit = region.Children[0];
+    Assert.True(placements.All[region.Key].Contains(placements.All[unit.Key]));
+    Assert.True(placements.All[unit.Key].Contains(placements.All[unit.Children[0].Key]));
+  }
+
+  [Fact]
+  public void BoxAt_InAnOnionsMiddle_IsTheInnerLayer()
+  {
+    // Given
+    RegionLookDto ringLook = new RegionLookDto(RegionShape.Circle, true, RegionBoxes.Color, new RegionArrangementDto(), null, ItemId.Parse("core"));
+    MapBoxViewModel ring = MapBoxViewModel.ForCode(RegionBoxes.WithLook("ring", ringLook));
+    MapBoxViewModel core = MapBoxViewModel.ForCode(RegionBoxes.Circle("core"));
+    BoxPlacements placements = new BoxPlacements();
+
+    // When
+    placements.Sync(new[] { ring, core });
+
+    // Then
+    Rect outer = placements.All[ring.Key];
+    Assert.Equal(core.Key, placements.BoxAt(outer.Center));
+    Assert.Equal(ring.Key, placements.BoxAt(new Point(outer.Center.X, outer.Top + 5)));
+    Assert.Null(placements.BoxAt(outer.TopLeft + new Vector(2, 2)));
+  }
+
+  [Fact]
+  public void Sync_AClosedRegionInAMiddle_LeavesTheOuterEdgeWhereItWas()
+  {
+    // Given
+    BoxPlacements placements = new BoxPlacements();
+    RegionLookDto ringLook = new RegionLookDto(RegionShape.Circle, true, RegionBoxes.Color, new RegionArrangementDto(), null, ItemId.Parse("core"));
+    MapBoxViewModel ring = MapBoxViewModel.ForCode(RegionBoxes.WithLook("ring", ringLook));
+    CodeBoxDto[] nodes = Enumerable.Range(0, 6)
+      .Select(number => RegionBoxes.Box(CodeOwnerRef.ForComponent(ItemId.Parse($"c-{number}")), "Component"))
+      .ToArray();
+    MapBoxViewModel open = MapBoxViewModel.ForCode(RegionBoxes.Circle("core", nodes));
+    MapBoxViewModel closed = MapBoxViewModel.ForCode(RegionBoxes.Circle("core") with { IsExpanded = false });
+    placements.Sync(new[] { ring, open });
+    RegionOutline before = placements.Regions.Outlines[ring.Key];
+
+    // When
+    placements.Sync(new[] { ring, closed });
+
+    // Then
+    RegionOutline after = placements.Regions.Outlines[ring.Key];
+    Assert.Equal(before.Size.Width, after.Size.Width, 0);
+    Assert.True(after.MiddleOutline!.Size.Width < before.MiddleOutline!.Size.Width);
+  }
+
+  [Fact]
+  public void BoxAt_InADividedRegion_IsTheSubRegion()
+  {
+    // Given
+    RegionLookDto firstLook = new RegionLookDto(null, false, RegionBoxes.Color, new RegionArrangementDto(Share: 0.5), 1, null);
+    RegionLookDto secondLook = firstLook with { SubRegionOrder = 2 };
+    RegionLookDto ringLook = new RegionLookDto(RegionShape.Circle, true, RegionBoxes.Color, new RegionArrangementDto(), null, null);
+    CodeBoxDto divided = RegionBoxes.WithLook("ring", ringLook, RegionBoxes.WithLook("first", firstLook), RegionBoxes.WithLook("second", secondLook));
+    MapBoxViewModel ring = MapBoxViewModel.ForCode(divided);
+    BoxPlacements placements = new BoxPlacements();
+
+    // When
+    placements.Sync(new[] { ring });
+
+    // Then
+    RegionOutline first = placements.Regions.Outlines[RegionBoxes.KeyOf("first")];
+    RegionOutline second = placements.Regions.Outlines[RegionBoxes.KeyOf("second")];
+    Assert.Equal(RegionBoxes.KeyOf("first"), placements.BoxAt(first.NameSpot));
+    Assert.Equal(RegionBoxes.KeyOf("second"), placements.BoxAt(second.NameSpot));
+  }
+
+  [Fact]
+  public void BoxesInside_ATurnedRegion_GoesByItsOutline()
+  {
+    // Given
+    RegionArrangementDto arrangement = new RegionArrangementDto(X: 0, Y: 0, Rotation: 45, Width: 400, Height: 400);
+    RegionLookDto look = new RegionLookDto(RegionShape.Rectangle, false, RegionBoxes.Color, arrangement, null, null);
+    MapBoxViewModel region = MapBoxViewModel.ForCode(RegionBoxes.WithLook("layer", look));
+    BoxPlacements placements = new BoxPlacements();
+
+    // When
+    placements.Sync(new[] { region });
+
+    // Then
+    Assert.Empty(placements.BoxesInside(new Rect(-210, -210, 420, 420)));
+    Assert.Equal(new[] { region.Key }, placements.BoxesInside(new Rect(-300, -300, 600, 600)));
   }
 }

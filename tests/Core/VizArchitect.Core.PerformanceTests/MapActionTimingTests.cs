@@ -1,4 +1,6 @@
 using System.Diagnostics;
+using System.Text.Json;
+using System.Text.Json.Nodes;
 using VizArchitect.CodePort.Net;
 using VizArchitect.Core.Api;
 using VizArchitect.Domain.Common;
@@ -15,6 +17,7 @@ public class MapActionTimingTests
 {
   private const int GroupCount = 20;
   private const int RemovedBuildUnitCount = 20;
+  private const int RegionCount = 200;
 
   private static readonly TimeSpan CallTargetsTarget = TimeSpan.FromMilliseconds(500);
   private static readonly TimeSpan MapActionTarget = TimeSpan.FromMilliseconds(1000);
@@ -248,6 +251,31 @@ public class MapActionTimingTests
   }
 
   [Fact(Explicit = true)]
+  public async Task CodeMap_WithManyRegions_StaysWithinTheMapTarget()
+  {
+    // Given
+    await using MiReadCopy miRead = await MiReadCopy.Open(WriteRegionsHoldingEveryPackage);
+    CodeMapRequest request = new CodeMapRequest(
+      CodeScopeRef.ForComponent(MiReadCopy.CoreComponentId),
+      Array.Empty<CodeBoxRef>(),
+      true,
+      ShowsRegions: true);
+    miRead.System.CodeMapFor(request);
+
+    // When
+    Stopwatch stopwatch = Stopwatch.StartNew();
+    CodeMapDto map = miRead.System.CodeMapFor(request);
+    stopwatch.Stop();
+
+    // Then
+    Assert.Equal(RegionCount, miRead.System.Current.Regions.Count);
+    CodeBoxDto outermost = Assert.Single(map.Boxes, box => box.Region is not null);
+    Assert.DoesNotContain(map.Boxes, box => box.Ref.Owner.PackageKey is not null);
+    Assert.NotEmpty(outermost.Children);
+    Assert.True(stopwatch.Elapsed <= MapActionTarget, $"Took {stopwatch.ElapsedMilliseconds} ms; the target is {MapActionTarget.TotalMilliseconds} ms.");
+  }
+
+  [Fact(Explicit = true)]
   public async Task CodeMapFor_OpeningEveryDiffOnTheCoreComponent_TakesASecondAtMost()
   {
     // Given
@@ -328,6 +356,36 @@ public class MapActionTimingTests
 
       ItemId id = ItemId.Parse($"group-{index + 1}");
       system.AddPackageGroup(id, $"Group {index + 1}", null, members, null);
+    }
+  }
+
+  // One region around all the others, which share out every external package between them.
+  private static void WriteRegionsHoldingEveryPackage(string folderPath)
+  {
+    List<string> packages = Directory.GetFiles(Path.Combine(folderPath, "external-packages"))
+      .Select(path => JsonDocument.Parse(File.ReadAllText(path)).RootElement.GetProperty("name").GetString()!)
+      .Distinct(StringComparer.OrdinalIgnoreCase)
+      .ToList();
+
+    string regionsPath = Path.Combine(folderPath, "regions");
+    Directory.CreateDirectory(regionsPath);
+    for (int index = 0; index < RegionCount; index++)
+    {
+      string? parent = index == 0 ? null : "region-0";
+      IEnumerable<JsonNode?> nodes = packages
+        .Where((name, position) => index > 0 && position % (RegionCount - 1) == index - 1)
+        .Select(name => new JsonObject { ["kind"] = "package", ["package"] = name });
+      JsonObject region = new JsonObject
+      {
+        ["id"] = $"region-{index}",
+        ["name"] = $"Region {index}",
+        ["shape"] = "circle",
+        ["hollow"] = false,
+        ["color"] = "#A8DDB5",
+        ["parent"] = parent,
+        ["nodes"] = new JsonArray(nodes.ToArray()),
+      };
+      File.WriteAllText(Path.Combine(regionsPath, $"region-{index}.json"), region.ToJsonString());
     }
   }
 }

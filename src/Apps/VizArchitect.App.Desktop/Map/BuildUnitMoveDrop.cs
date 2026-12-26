@@ -46,7 +46,7 @@ public static class BuildUnitMoveDrop
   }
 
   // The component under the point: the smallest box there when it's a component's, the viewed
-  // component when there's no box there, and none when another box is there.
+  // component when there's no box there (or only a region), and none when another box is there.
   private static ItemId? ComponentAt(
     IReadOnlyList<MapBoxViewModel> dragged,
     Point point,
@@ -57,7 +57,7 @@ public static class BuildUnitMoveDrop
     HashSet<string> draggedAndInside = dragged.SelectMany(box => box.WithDescendants()).Select(box => box.Key).ToHashSet();
     MapBoxViewModel? under = boxes
       .SelectMany(box => box.WithDescendants())
-      .Where(box => !draggedAndInside.Contains(box.Key))
+      .Where(box => !box.IsRegion && !draggedAndInside.Contains(box.Key))
       .Where(box => placements.All.TryGetValue(box.Key, out Rect spot) && spot.Contains(point))
       .OrderBy(box => placements.All[box.Key].Width * placements.All[box.Key].Height)
       .FirstOrDefault();

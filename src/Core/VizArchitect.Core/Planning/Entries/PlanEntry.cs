@@ -30,6 +30,12 @@ public abstract record PlanEntry(PlanItemRef Item, PlanEntryChange Change, IRead
   protected abstract int Depth { get; }
 
   /// <summary>
+  /// Whether the entry changes its item. One that only holds fields that don't count as a change
+  /// (<see cref="PlanFields.IsChange"/>) is saved and shown, but isn't listed or marked.
+  /// </summary>
+  public bool IsChange => Change != PlanEntryChange.Changed || Fields.Count == 0 || Fields.Keys.Any(PlanFields.IsChange);
+
+  /// <summary>
   /// The entry for an item of any kind.
   /// </summary>
   public static PlanEntry For(PlanItemRef item, PlanEntryChange change, IReadOnlyDictionary<string, string?> fields)
@@ -58,6 +64,8 @@ public abstract record PlanEntry(PlanItemRef Item, PlanEntryChange Change, IRead
       ItemKind.ExternalPackage => new ExternalPackageEntry(item, change, fields),
       ItemKind.PackageGroup => new PackageGroupEntry(item, change, fields),
       ItemKind.PackageGroupMember => new PackageMembershipEntry(item, change, fields),
+      ItemKind.Region => new RegionEntry(item, change, fields),
+      ItemKind.RegionPlacement => new RegionPlacementEntry(item, change, fields),
       _ => throw new ArgumentException($"A plan can't hold a {item.Kind} yet.", nameof(item)),
     };
   }
@@ -99,6 +107,12 @@ public abstract record PlanEntry(PlanItemRef Item, PlanEntryChange Change, IRead
   /// changes may have moved them. Most entries name none, so they're the same.
   /// </summary>
   protected virtual PlanEntry ResolvedThrough(ShownPlaces places) => this;
+
+  /// <summary>
+  /// The entry with each item its fields name put through <paramref name="map"/>. Most entries name none,
+  /// so they're the same.
+  /// </summary>
+  public virtual PlanEntry WithItemsNamed(Func<PlanItemRef, PlanItemRef> map) => this;
 
   /// <summary>
   /// The items inside the entry's item that moved along with it, from where they were to where

@@ -9,10 +9,31 @@ namespace VizArchitect.Core.Storage;
 public static class RegionFiles
 {
   /// <summary>
-  /// The file document for this region.
+  /// The files of the regions that were there before and are different now.
   /// </summary>
-  public static RegionFileDocument ToDocument(Region region)
+  /// <param name="before">The regions before the change.</param>
+  /// <param name="after">The regions after it.</param>
+  public static IEnumerable<ItemRef> OfRegionsThatChanged(IReadOnlyList<Region> before, IReadOnlyList<Region> after)
   {
+    Dictionary<ItemId, Region> now = after.ToDictionary(region => region.Id);
+    return before
+      .Where(old => now.TryGetValue(old.Id, out Region? region) && region != old)
+      .Select(old => ItemRef.ForRegion(old.Id));
+  }
+
+  /// <summary>
+  /// The file document for this region, with the connections that start at it.
+  /// </summary>
+  /// <param name="region">The region.</param>
+  /// <param name="integrations">The system's links.</param>
+  public static RegionFileDocument ToDocument(Region region, IReadOnlyList<Integration> integrations)
+  {
+    LinkEnd self = LinkEnd.ForRegion(region.Id);
+    List<RegionLinkFileDocument> outgoing = integrations
+      .Where(integration => integration.Source == self)
+      .Select(ToDocument)
+      .ToList();
+
     return new RegionFileDocument(
       region.Id.Value,
       region.Name,
@@ -25,7 +46,36 @@ public static class RegionFiles
       region.SubRegionNumber,
       MapLevelKeyFiles.ToDocument(region.Home),
       region.Nodes.Select(ToDocument).ToList(),
-      region.Arrangements.Select(ToDocument).ToList());
+      region.Arrangements.Select(ToDocument).ToList(),
+      outgoing);
+  }
+
+  /// <summary>
+  /// The connections a region's file document holds.
+  /// </summary>
+  /// <exception cref="DomainRuleException">One has a bad ID.</exception>
+  public static IReadOnlyList<Integration> LinksIn(RegionFileDocument document)
+  {
+    LinkEnd source = LinkEnd.ForRegion(ItemId.Parse(document.Id));
+    IEnumerable<RegionLinkFileDocument> links = document.Integrations ?? Enumerable.Empty<RegionLinkFileDocument>();
+
+    return links
+      .Select(link => new Integration(
+        source,
+        ItemId.Parse(link.SourcePoint),
+        LinkEnd.ForRegion(ItemId.Parse(link.TargetRegion)),
+        ItemId.Parse(link.TargetPoint),
+        ItemId.Parse(link.Pattern)))
+      .ToList();
+  }
+
+  private static RegionLinkFileDocument ToDocument(Integration link)
+  {
+    return new RegionLinkFileDocument(
+      link.SourcePointId.Value,
+      link.Target.Id!.Value,
+      link.TargetPointId.Value,
+      link.PatternId.Value);
   }
 
   /// <summary>
@@ -53,7 +103,10 @@ public static class RegionFiles
     };
   }
 
-  private static PlacedNodeFileDocument ToDocument(PlacedNode node)
+  /// <summary>
+  /// A placed node as a file names it.
+  /// </summary>
+  internal static PlacedNodeFileDocument ToDocument(PlacedNode node)
   {
     if (node.PackageName is not null)
     {
@@ -82,7 +135,11 @@ public static class RegionFiles
     return new PlacedNodeFileDocument(kind, componentId, buildUnitId);
   }
 
-  private static PlacedNode FromDocument(PlacedNodeFileDocument document)
+  /// <summary>
+  /// The placed node a file names.
+  /// </summary>
+  /// <exception cref="DomainRuleException">It has an ID or key that isn't valid.</exception>
+  internal static PlacedNode FromDocument(PlacedNodeFileDocument document)
   {
     return document.Kind switch
     {

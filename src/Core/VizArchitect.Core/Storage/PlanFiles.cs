@@ -81,7 +81,8 @@ public static class PlanFiles
       owner?.PackageKey,
       item.CodeKey?.Value,
       StepKey: item.StepKey,
-      PackageName: item.PackageName);
+      PackageName: item.PackageName,
+      Node: item.Node is null ? null : RegionFiles.ToDocument(item.Node));
   }
 
   /// <summary>
@@ -102,6 +103,11 @@ public static class PlanFiles
       return PlanItemRef.ForLink(integration);
     }
 
+    if (document.Node is not null)
+    {
+      return PlanItemRef.ForRegionPlacement(RegionFiles.FromDocument(document.Node));
+    }
+
     if (document.CodeKey is not null && document.StepKey is not null)
     {
       return PlanItemRef.ForFlowStep(OwnerOf(document), CodeKey.Parse(document.CodeKey), document.StepKey);
@@ -119,6 +125,7 @@ public static class PlanFiles
       ItemKind.Component => PlanItemRef.ForComponent(IdOf(document.Id)),
       ItemKind.ExternalSystem => PlanItemRef.ForExternalSystem(IdOf(document.Id)),
       ItemKind.PackageGroup => PlanItemRef.ForPackageGroup(IdOf(document.Id)),
+      ItemKind.Region => PlanItemRef.ForRegion(IdOf(document.Id)),
       ItemKind.PackageGroupMember => PlanItemRef.ForPackageMembership(document.PackageName ?? string.Empty),
       _ => PlanItemRef.ForSystem(IdOf(document.Id)),
     };

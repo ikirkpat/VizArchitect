@@ -134,6 +134,8 @@ public sealed partial class MapCanvas : Control
     Panning,
     MovingBox,
     SelectingArea,
+    Resizing,
+    Rotating,
   }
 
   /// <summary>
@@ -225,7 +227,7 @@ public sealed partial class MapCanvas : Control
 
   /// <summary>
   /// Where a box's +/− toggle is drawn, in map units, or null when it has none: only boxes with
-  /// contents on code levels can be expanded in place.
+  /// contents on code levels, and regions, can be expanded in place.
   /// </summary>
   public Rect? ToggleSpotOf(string boxKey) => ToggleSpotOf(BoxWithKey(boxKey));
 
@@ -235,6 +237,11 @@ public sealed partial class MapCanvas : Control
     if (box?.HasToggle != true || !LaidOutBoxes.TryGetValue(box.Key, out Rect bounds))
     {
       return null;
+    }
+
+    if (box.IsRegion)
+    {
+      return RegionToggleSpotOf(box);
     }
 
     if (LabelLineSpotOf(box.Key) is Rect line)
@@ -268,8 +275,9 @@ public sealed partial class MapCanvas : Control
 
     using (context.PushTransform(Viewport.Transform))
     {
+      DrawRegions(context);
       DrawLines(context);
-      foreach (MapBoxViewModel box in AllCurrentBoxes())
+      foreach (MapBoxViewModel box in AllCurrentBoxes().Where(candidate => !candidate.IsRegion))
       {
         if (!LaidOutBoxes.TryGetValue(box.Key, out Rect bounds) || current.Placements.IsLabelLine(box.Key))
         {
@@ -284,6 +292,7 @@ public sealed partial class MapCanvas : Control
       DrawHoverIcons(context);
       DrawLinkBeingDrawn(context);
       DrawSelectionArea(context);
+      DrawRegionHandles(context);
     }
 
     DrawCommentMarkers(context);
@@ -380,6 +389,11 @@ public sealed partial class MapCanvas : Control
       return;
     }
 
+    if (buttons.IsLeftButtonPressed && HandleRegionHandlePress(args, pressedAt, pressedBox))
+    {
+      return;
+    }
+
     SelectPressed(args, pressedBox);
 
     if (buttons.IsLeftButtonPressed && HandleTogglePress(pressedBox, pressedAt))
@@ -426,7 +440,9 @@ public sealed partial class MapCanvas : Control
 
     if (drag == PointerDrag.None)
     {
-      UpdateHover(Viewport.ToMapPoint(pointerPosition));
+      Point mapPoint = Viewport.ToMapPoint(pointerPosition);
+      UpdateHover(mapPoint);
+      ShowHandleCursor(mapPoint);
     }
 
     if (drag == PointerDrag.Panning)
@@ -443,6 +459,11 @@ public sealed partial class MapCanvas : Control
     if (drag == PointerDrag.SelectingArea)
     {
       GrowSelectionArea(pointerPosition);
+    }
+
+    if (drag is PointerDrag.Resizing or PointerDrag.Rotating)
+    {
+      DragHandle(pointerPosition);
     }
 
     lastPointerPosition = pointerPosition;
@@ -478,6 +499,11 @@ public sealed partial class MapCanvas : Control
     {
       DropDraggedStep(MapPointOf(args));
       FinishMovingBoxes(MapPointOf(args));
+    }
+
+    if (drag is PointerDrag.Resizing or PointerDrag.Rotating)
+    {
+      FinishHandleDrag();
     }
 
     drag = PointerDrag.None;
@@ -525,8 +551,16 @@ public sealed partial class MapCanvas : Control
       return;
     }
 
+    if (pressedBox is null or { IsRegion: true } && EmptyMiddleSpotAt(pressedAt) is MapDropSpot middleSpot)
+    {
+      Level.MenuSpot = middleSpot;
+      OpenIfItShowsAnything(pressedBox is null ? MapMenu : BoxMenu, pressedBox is null ? Level.MapMenuItems : Level.BoxMenuItems);
+      return;
+    }
+
     if (pressedBox is not null)
     {
+      Level.MenuSpot = MenuSpotIn(pressedBox, pressedAt);
       OpenIfItShowsAnything(BoxMenu, Level.BoxMenuItems);
       return;
     }
@@ -536,6 +570,39 @@ public sealed partial class MapCanvas : Control
     {
       current.Placements.PlaceNextNewAt(pressedAt);
     }
+  }
+
+  // A region added over a hollow one's empty middle goes in that.
+  private MapDropSpot? EmptyMiddleSpotAt(Point pressedAt)
+  {
+    string? outerKey = RegionDrop.EmptyMiddleAt(pressedAt, current.Placements, Level!.Boxes);
+    return outerKey is null ? null : new MapDropSpot(pressedAt.X, pressedAt.Y, SurroundedById: BoxWithKey(outerKey)!.RegionId);
+  }
+
+  // Where a region dropped here goes: in the innermost region there, or its empty middle, or on the map.
+  private MapDropSpot RegionSpotAt(Point mapPoint)
+  {
+    SyncPlacements();
+    if (EmptyMiddleSpotAt(mapPoint) is MapDropSpot middleSpot)
+    {
+      return middleSpot;
+    }
+
+    RegionDropTarget? under = RegionDrop.InnermostAt(mapPoint, current.Placements, Level!.Boxes);
+    MapBoxViewModel? region = under?.RegionKey is string key ? BoxWithKey(key) : null;
+    return region is null ? new MapDropSpot(mapPoint.X, mapPoint.Y) : MenuSpotIn(region, mapPoint);
+  }
+
+  // In a region, the spot is measured from its center, the way it's turned, as a nested region's is.
+  private MapDropSpot MenuSpotIn(MapBoxViewModel box, Point pressedAt)
+  {
+    if (!current.Placements.Regions.Outlines.TryGetValue(box.Key, out RegionOutline? outline))
+    {
+      return new MapDropSpot(pressedAt.X, pressedAt.Y);
+    }
+
+    Point offset = RegionGeometry.OffsetFrom(pressedAt, new[] { outline.Pose });
+    return new MapDropSpot(offset.X, offset.Y, box.RegionId);
   }
 
   // A menu with no entries isn't opened at all. Returns whether it was opened.
@@ -559,7 +626,8 @@ public sealed partial class MapCanvas : Control
     Point mapPoint = Viewport.ToMapPoint(viewPoint);
     MapBoxViewModel? into = BoxAt(mapPoint);
     MapLineViewModel? onLine = into is null ? LineAt(mapPoint) : null;
-    PaletteDrop drop = new PaletteDrop(item, new MapDropSpot(mapPoint.X, mapPoint.Y), into, onLine);
+    MapDropSpot dropSpot = item.Kind == PaletteItemKind.Region ? RegionSpotAt(mapPoint) : new MapDropSpot(mapPoint.X, mapPoint.Y);
+    PaletteDrop drop = new PaletteDrop(item, dropSpot, into, onLine);
     if (PaletteDropCommand is null || !PaletteDropCommand.CanExecute(drop))
     {
       return;
@@ -915,9 +983,15 @@ public sealed partial class MapCanvas : Control
     return BoxFolding.FoldedKeys(boxes, lineEndKeys);
   }
 
-  // What's behind a box's contents: its usual fill, or none below the header while it's expanded.
+  // What's behind a box's contents: its usual fill, none below the header while it's expanded, or a
+  // hint of a region's color.
   private static IBrush ContentFillOf(MapBoxViewModel box)
   {
+    if (box.IsRegion)
+    {
+      return RegionFillOf(box);
+    }
+
     if (box.IsExpanded)
     {
       return ExpandedBoxFill;
@@ -1046,8 +1120,8 @@ public sealed partial class MapCanvas : Control
   }
 
   /// <summary>
-  /// The dashes of a box's outline on the level shown: dashed for the cut code item's box and
-  /// those inside it, otherwise null (a solid line).
+  /// The dashes of a box's outline on the level shown: dashed for a region, and for the cut code
+  /// item's box and those inside it, otherwise null (a solid line).
   /// </summary>
   public IDashStyle? BorderDashesOf(string boxKey)
   {
@@ -1055,11 +1129,12 @@ public sealed partial class MapCanvas : Control
     return BorderDashesOf(box);
   }
 
-  private static IDashStyle? BorderDashesOf(MapBoxViewModel box) => box.IsCut ? DashStyle.Dash : null;
+  private static IDashStyle? BorderDashesOf(MapBoxViewModel box) => box.IsCut || box.IsRegion ? DashStyle.Dash : null;
 
   /// <summary>
   /// What's behind a box's contents on the level shown: its usual fill while it's closed, or
-  /// <see cref="ExpandedBoxFill"/> below its header while it's expanded.
+  /// <see cref="ExpandedBoxFill"/> below its header while it's expanded. A hint of its color for a
+  /// region.
   /// </summary>
   public IBrush ContentFillOf(string boxKey)
   {
@@ -1069,12 +1144,12 @@ public sealed partial class MapCanvas : Control
 
   /// <summary>
   /// The header of an expanded box, in map units, drawn with the box's usual fill and a thin line
-  /// along its bottom; null while the box is closed or isn't on the level.
+  /// along its bottom; null while the box is closed, for a region, or when it isn't on the level.
   /// </summary>
   public Rect? HeaderSpotOf(string boxKey)
   {
     MapBoxViewModel? box = BoxWithKey(boxKey);
-    if (box is null || !box.IsExpanded || !LaidOutBoxes.TryGetValue(boxKey, out Rect bounds))
+    if (box is null || box.IsRegion || !box.IsExpanded || !LaidOutBoxes.TryGetValue(boxKey, out Rect bounds))
     {
       return null;
     }
@@ -1234,9 +1309,15 @@ public sealed partial class MapCanvas : Control
   }
 
   // How big a closed box is: the usual size, or bigger so each line of its text fits whole, with
-  // room on the sides for the +/− toggle (or a pill's round ends) and room above and below.
+  // room on the sides for the +/− toggle (or a pill's round ends) and room above and below. For a
+  // region, only the size of its name.
   private static Size ClosedSizeOf(MapBoxViewModel box)
   {
+    if (box.IsRegion)
+    {
+      return RegionNameSizeOf(box);
+    }
+
     List<FormattedText> lines = OneLineTextsOf(box);
     double widest = lines.Max(line => line.WidthIncludingTrailingWhitespace);
     double textHeight = lines.Sum(line => line.Height) + KindLabelGap + BaseTypesGap;

@@ -42,6 +42,44 @@ public static class ResultFields
     new ResultField("isFromCode", CliText.LinkIsFromCodeField),
   };
 
+  private static readonly IReadOnlyList<ResultField> DroppedPlacementItem = new[]
+  {
+    new ResultField("box", CliText.RegionNodeBoxField),
+    new ResultField("name", CliText.NameField),
+    new ResultField("region", CliText.DroppedPlacementRegionField),
+  };
+
+  private static readonly IReadOnlyList<ResultField> RegionItem = new[]
+  {
+    new ResultField("id", CliText.IdField),
+    new ResultField("name", CliText.NameField),
+    new ResultField("description", CliText.DescriptionField),
+    new ResultField("shape", CliText.RegionShapeField),
+    new ResultField("hollow", CliText.RegionHollowField),
+    new ResultField("color", CliText.RegionColorField),
+    new ResultField("parent", CliText.RegionParentField),
+    new ResultField("isSubRegion", CliText.RegionIsSubRegionField),
+    new ResultField("surroundedBy", CliText.RegionSurroundedByField),
+    new ResultField("middle", CliText.RegionMiddleField),
+    new ResultField("regions", CliText.RegionRegionsField),
+    new ResultField("nodes", CliText.RegionNodesField),
+    new ResultField("nodes.box", CliText.RegionNodeBoxField),
+    new ResultField("nodes.name", CliText.NameField),
+    new ResultField("nodes.isOnThisMachine", CliText.RegionNodeIsOnThisMachineField),
+    new ResultField("levels", CliText.RegionLevelsField),
+    new ResultField("levels.level", CliText.RegionLevelField),
+    new ResultField("levels.x", CliText.RegionXField),
+    new ResultField("levels.y", CliText.RegionYField),
+    new ResultField("levels.rotation", CliText.RegionRotationField),
+    new ResultField("levels.width", CliText.RegionWidthField),
+    new ResultField("levels.height", CliText.RegionHeightField),
+    new ResultField("levels.middleWidth", CliText.RegionMiddleWidthField),
+    new ResultField("levels.middleHeight", CliText.RegionMiddleHeightField),
+    new ResultField("levels.order", CliText.RegionOrderField),
+    new ResultField("levels.share", CliText.RegionShareField),
+    new ResultField("links", CliText.RegionLinksField),
+  };
+
   /// <summary>A command with nothing to report: <c>{}</c>.</summary>
   public static readonly IReadOnlyList<ResultField> Empty = Array.Empty<ResultField>();
 
@@ -215,6 +253,20 @@ public static class ResultFields
     new ResultField("boxes.code.line", CliText.BoxCodeLineField),
     new ResultField("boxes.code.problem", CliText.BoxCodeProblemField),
     new ResultField("boxes.hasLeftOutNeighbors", CliText.HasLeftOutNeighborsField),
+    new ResultField("boxes.region", CliText.BoxRegionField),
+    new ResultField("boxes.region.shape", CliText.RegionShapeField),
+    new ResultField("boxes.region.hollow", CliText.RegionHollowField),
+    new ResultField("boxes.region.color", CliText.RegionColorField),
+    new ResultField("boxes.region.middle", CliText.RegionMiddleField),
+    new ResultField("boxes.region.order", CliText.RegionOrderField),
+    new ResultField("boxes.region.share", CliText.RegionShareField),
+    new ResultField("boxes.region.x", CliText.RegionXField),
+    new ResultField("boxes.region.y", CliText.RegionYField),
+    new ResultField("boxes.region.rotation", CliText.RegionRotationField),
+    new ResultField("boxes.region.width", CliText.RegionWidthField),
+    new ResultField("boxes.region.height", CliText.RegionHeightField),
+    new ResultField("boxes.region.middleWidth", CliText.RegionMiddleWidthField),
+    new ResultField("boxes.region.middleHeight", CliText.RegionMiddleHeightField),
     new ResultField("lines", CliText.LinesField),
     new ResultField("lines.from", CliText.LineFromField),
     new ResultField("lines.to", CliText.LineToField),
@@ -290,6 +342,37 @@ public static class ResultFields
     new ResultField("packageGroup.packages", CliText.PackageGroupsPackagesField),
   };
 
+  /// <summary><c>region list</c>'s result.</summary>
+  public static readonly IReadOnlyList<ResultField> Regions =
+    With(new ResultField("regions", CliText.RegionsListField), Under("regions", RegionItem));
+
+  /// <summary>The result of the <c>region</c> commands that print one region.</summary>
+  public static readonly IReadOnlyList<ResultField> Region =
+    With(new ResultField("region", CliText.RegionsField), Under("region", RegionItem));
+
+  /// <summary>The result of the <c>region</c> commands that may drop something.</summary>
+  public static readonly IReadOnlyList<ResultField> ChangedRegion = Region
+    .Append(new ResultField("dropped", CliText.DroppedField))
+    .Concat(With(new ResultField("dropped.placements", CliText.DroppedPlacementsField), Under("dropped.placements", DroppedPlacementItem)))
+    .Append(new ResultField("dropped.links", CliText.DroppedLinksField))
+    .Append(new ResultField("dropped.surroundings", CliText.DroppedSurroundingsField))
+    .Append(new ResultField("dropped.surroundings.outer", CliText.DroppedSurroundingOuterField))
+    .Append(new ResultField("dropped.surroundings.inner", CliText.DroppedSurroundingInnerField))
+    .ToList();
+
+  /// <summary><c>region remove</c>'s result.</summary>
+  public static readonly IReadOnlyList<ResultField> RemovedRegions = new[]
+  {
+    new ResultField("removedRegions", CliText.RemovedRegionsField),
+    new ResultField("removedLinks", CliText.RemovedLinksField),
+  };
+
+  /// <summary><c>build-unit move</c>'s result.</summary>
+  public static readonly IReadOnlyList<ResultField> MovedBuildUnit = WithDroppedPlacements(BuildUnit);
+
+  /// <summary><c>package-group join</c>'s result.</summary>
+  public static readonly IReadOnlyList<ResultField> JoinedPackageGroup = WithDroppedPlacements(PackageGroup);
+
   /// <summary><c>code kinds</c>' result.</summary>
   public static readonly IReadOnlyList<ResultField> PlanningKinds = new[]
   {
@@ -316,11 +399,11 @@ public static class ResultFields
   };
 
   /// <summary><c>code move</c>'s result: the moved item's box and the links the move changed.</summary>
-  public static readonly IReadOnlyList<ResultField> Moved = Box
+  public static readonly IReadOnlyList<ResultField> Moved = WithDroppedPlacements(Box
     .Concat(With(new ResultField("addedLinks", CliText.MovedAddedLinksField), Under("addedLinks", LinkItem)))
     .Concat(With(new ResultField("unusedLinks", CliText.MovedUnusedLinksField), Under("unusedLinks", LinkItem)))
     .Append(new ResultField("removedUnusedLinks", CliText.MovedRemovedUnusedLinksField))
-    .ToList();
+    .ToList());
 
   /// <summary><c>lock</c>'s result.</summary>
   public static readonly IReadOnlyList<ResultField> Session = new[]
@@ -336,6 +419,12 @@ public static class ResultFields
     new ResultField("installedTo", CliText.ManInstalledToField),
     new ResultField("manPath", CliText.ManPathField),
   };
+
+  private static IReadOnlyList<ResultField> WithDroppedPlacements(IReadOnlyList<ResultField> fields)
+  {
+    ResultField dropped = new ResultField("droppedPlacements", CliText.DroppedPlacementsField);
+    return fields.Concat(With(dropped, Under("droppedPlacements", DroppedPlacementItem))).ToList();
+  }
 
   private static IReadOnlyList<ResultField> With(ResultField parent, IReadOnlyList<ResultField> children)
   {

@@ -42,6 +42,39 @@ public class JsonSystemFolderStorePlanTests
   }
 
   [Fact]
+  public async Task SaveThenLoad_KeepsRegionAndPlacementEntries()
+  {
+    // Given
+    using TempFolder temp = new TempFolder();
+    JsonSystemFolderStore store = new JsonSystemFolderStore();
+    SoftwareSystem system = new SoftwareSystem(ItemId.Parse("shop"), "Shop", null);
+    system.AddPlan(PlanId, "Add layers", null, Array.Empty<string>(), StartedAt);
+    CodeOwner api = CodeOwner.ForBuildUnit(ItemId.Parse("orders"), ItemId.Parse("api"));
+    Dictionary<string, string?> fields = new Dictionary<string, string?> { [PlanFields.Name] = "Domain", ["arrangement.x.component:orders"] = "12.5" };
+    Dictionary<string, string?> inDomain = new Dictionary<string, string?> { [PlanFields.RegionId] = "domain" };
+    PlacedNode[] nodes =
+    {
+      PlacedNode.ForComponent(ItemId.Parse("orders")),
+      PlacedNode.ForPackage("Serilog"),
+      PlacedNode.ForCode(api, CodeKey.Parse("T:Shop.Order")),
+      PlacedNode.ForPackageGroup(ItemId.Parse("logging")),
+    };
+    List<PlanEntry> entries = nodes.Select(node => PlanEntry.For(PlanItemRef.ForRegionPlacement(node), PlanEntryChange.Changed, inDomain)).ToList();
+    entries.Insert(0, PlanEntry.For(PlanItemRef.ForRegion(ItemId.Parse("domain")), PlanEntryChange.Added, fields));
+    system.SetPlanEntries(Place, entries, StartedAt);
+
+    // When
+    await store.Save(system, temp.Places, new[] { ItemRef.TheSystem, ItemRef.ForPlan(Place) }, Array.Empty<ItemRef>());
+    SoftwareSystem loaded = await store.Load(temp.Places);
+
+    // Then
+    IReadOnlyList<PlanEntry> read = Assert.Single(loaded.Plans).Entries;
+    Assert.Equal(entries.Select(entry => (entry.Item, entry.Change)), read.Select(entry => (entry.Item, entry.Change)));
+    Assert.Equal(fields, read[0].Fields);
+    Assert.Equal(inDomain, read[1].Fields);
+  }
+
+  [Fact]
   public async Task WritePlan_KeepsTheThreadsOnDisk()
   {
     // Given
@@ -457,6 +490,12 @@ public class JsonSystemFolderStorePlanTests
       LinkEnd.ForExternalSystem(ItemId.Parse("bank")),
       ItemId.Parse("in"),
       ItemId.Parse("http"));
+    Integration regionLink = new Integration(
+      LinkEnd.ForRegion(ItemId.Parse("ui")),
+      ItemId.Parse("dependent-region"),
+      LinkEnd.ForRegion(ItemId.Parse("domain")),
+      ItemId.Parse("needed-region"),
+      ItemId.Parse("depends-on"));
     PlanEntry[] entries =
     {
       PlanEntry.For(PlanItemRef.ForSystem(ItemId.Parse("shop")), PlanEntryChange.Changed, Fields((PlanFields.Name, "Store"))),
@@ -464,6 +503,7 @@ public class JsonSystemFolderStorePlanTests
       PlanEntry.For(PlanItemRef.ForBuildUnit(billing, ItemId.Parse("api")), PlanEntryChange.Changed, Fields((PlanFields.CodePath, "src/Api"))),
       PlanEntry.For(PlanItemRef.ForExternalSystem(ItemId.Parse("bank")), PlanEntryChange.Removed, Fields()),
       PlanEntry.For(PlanItemRef.ForLink(link), PlanEntryChange.Added, Fields()),
+      PlanEntry.For(PlanItemRef.ForLink(regionLink), PlanEntryChange.Added, Fields()),
     };
     system.SetPlanEntries(Place, entries, StartedAt);
 

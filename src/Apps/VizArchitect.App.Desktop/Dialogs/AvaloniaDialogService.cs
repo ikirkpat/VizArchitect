@@ -211,6 +211,11 @@ public sealed class AvaloniaDialogService : IDialogService
       return new RegionDialog(regionDialog);
     }
 
+    if (dialogViewModel is RegionColorDialogViewModel regionColorDialog)
+    {
+      return new RegionColorDialog(regionColorDialog);
+    }
+
     if (dialogViewModel is SystemDetailsDialogViewModel systemDetailsDialog)
     {
       return new SystemDetailsDialog(systemDetailsDialog);
@@ -264,6 +269,11 @@ public sealed class AvaloniaDialogService : IDialogService
     if (dialogViewModel is MoveToComponentDialogViewModel moveToComponentDialog)
     {
       return new MoveToComponentDialog(moveToComponentDialog);
+    }
+
+    if (dialogViewModel is MoveToRegionDialogViewModel moveToRegionDialog)
+    {
+      return new MoveToRegionDialog(moveToRegionDialog);
     }
 
     if (dialogViewModel is CodeEditorDialogViewModel codeEditorDialog)

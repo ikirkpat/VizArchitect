@@ -1291,7 +1291,7 @@ public class OpenSystemApiTests
 
     // Then
     Assert.Equal(
-      new[] { "package reference", "calls out to", "calls", "inherits", "implements", "references", "references code in" },
+      new[] { "package reference", "calls out to", "calls", "inherits", "implements", "references", "references code in", "depends on", "results in calls to" },
       patterns.Select(pattern => pattern.Name));
     Assert.Equal(ItemId.Parse("calls"), patterns[2].Id);
   }

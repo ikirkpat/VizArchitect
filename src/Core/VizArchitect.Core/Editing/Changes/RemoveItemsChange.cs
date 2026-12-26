@@ -7,7 +7,7 @@ namespace VizArchitect.Core.Editing.Changes;
 
 /// <summary>
 /// Removes several items as one change, through each kind's own remove change: components, build
-/// units, external systems, links and package groups (a group's packages stay). An item already
+/// units, external systems, links, regions (their nodes stay) and package groups (their packages stay). An item already
 /// gone, such as a build unit whose component went first, is skipped. An item a rule refuses, such
 /// as code or a package with no plan open, is left and listed in <see cref="Refused"/>; the rest
 /// are still removed. The next save writes and deletes the files the removals touched.
@@ -92,6 +92,7 @@ public sealed class RemoveItemsChange : ISystemChange
       ItemKind.BuildUnit => new RemoveBuildUnitChange(item.ComponentId!, item.Id!),
       ItemKind.ExternalSystem => new RemoveExternalSystemChange(item.Id!),
       ItemKind.PackageGroup => new RemovePackageGroupChange(item.Id!),
+      ItemKind.Region => new RemoveRegionChange(item.Id!),
       _ => throw new DomainRuleException(OpenAPlanFirstReason),
     };
   }

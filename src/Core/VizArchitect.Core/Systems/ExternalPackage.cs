@@ -76,4 +76,13 @@ public sealed class ExternalPackage
 
   /// <summary>The key of the package with this name and version.</summary>
   public static string KeyOf(string name, string version) => $"{name}@{version}".ToLowerInvariant();
+
+  /// <summary>
+  /// The package's name as its key gives it, in lower case. A text with no version is taken as the name.
+  /// </summary>
+  public static string NameInKey(string key)
+  {
+    int versionStart = key.LastIndexOf('@');
+    return versionStart > 0 ? key.Substring(0, versionStart) : key;
+  }
 }

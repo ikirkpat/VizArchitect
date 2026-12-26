@@ -306,8 +306,9 @@ public sealed class CodeCommands
       string? parentText = parseResult.GetValue(parentOption);
       bool removesUnusedLinks = parseResult.GetValue(removeUnusedLinksOption);
       CodeMoveCheckDto? check = null;
+      IReadOnlyList<DroppedPlacementOutput> dropped = Array.Empty<DroppedPlacementOutput>();
 
-      // The check comes first, for the links the move changes; a refusal still comes from the move.
+      // The checks come first, for what the move changes; a refusal still comes from the move.
       return runner.Change(
         call,
         openSystem =>
@@ -315,6 +316,7 @@ public sealed class CodeCommands
           CodeBoxRef node = NodeOf(nodeText);
           CodeBoxRef parent = MoveParentOf(node, parentText);
           check = openSystem.CodeMoveCheckFor(node, parent);
+          dropped = MoveReports.DroppedByMove(openSystem, new[] { node }, parent);
           openSystem.MoveCodeNode(node, parent, removesUnusedLinks);
         },
         openSystem =>
@@ -323,7 +325,7 @@ public sealed class CodeCommands
           CodeBoxRef parent = MoveParentOf(node, parentText);
           CodeBoxRef moved = CodeBoxRef.ForNode(parent.Owner, node.Key!);
           CodeScopeRef level = CodeBoxes.LevelUnder(parent.Owner, parent.Key);
-          return OutputMapper.Moved(CodeBoxes.WithRef(openSystem, level, moved), check!, removesUnusedLinks);
+          return OutputMapper.Moved(CodeBoxes.WithRef(openSystem, level, moved), check!, removesUnusedLinks, dropped);
         });
     });
 

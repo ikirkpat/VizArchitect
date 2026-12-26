@@ -6,7 +6,7 @@ namespace VizArchitect.App.Cli.Running;
 
 /// <summary>
 /// How a scope, a box or a link end is written on the command line and in answers:
-/// <c>system</c>, <c>component:&lt;id&gt;</c>, <c>build-unit:&lt;component&gt;/&lt;id&gt;</c>,
+/// <c>world</c>, <c>system</c>, <c>region:&lt;id&gt;</c>, <c>component:&lt;id&gt;</c>, <c>build-unit:&lt;component&gt;/&lt;id&gt;</c>,
 /// <c>package:&lt;name&gt;@&lt;version&gt;</c>, <c>node:&lt;owner&gt;#&lt;code key&gt;</c> (where
 /// the owner is a <c>build-unit:</c> or <c>package:</c> box), for link ends,
 /// <c>external-system:&lt;id&gt;</c> and, for a plan's changed links,
@@ -17,6 +17,9 @@ public static class ScopeText
   /// <summary>The open system.</summary>
   public const string SystemText = "system";
 
+  /// <summary>The world view: the open system and its external systems.</summary>
+  public const string WorldText = "world";
+
   private const string ComponentPrefix = "component:";
   private const string BuildUnitPrefix = "build-unit:";
   private const string PackagePrefix = "package:";
@@ -24,6 +27,7 @@ public static class ScopeText
   private const string PackageInGroupPrefix = "package-in-group:";
   private const string NodePrefix = "node:";
   private const string ExternalSystemPrefix = "external-system:";
+  private const string RegionPrefix = "region:";
   private const string LinkPrefix = "link:";
   private const string LinePrefix = "line:";
   private const char LinePatternSeparator = ':';
@@ -34,16 +38,22 @@ public static class ScopeText
 
   /// <summary>How each form is written, for error messages.</summary>
   public const string Forms =
-    "system, component:<id>, build-unit:<component>/<id>, package:<name>@<version> or node:<build-unit or package>#<code key>";
+    "world, system, component:<id>, build-unit:<component>/<id>, package:<name>@<version>, region:<id> or node:<build-unit or package>#<code key>";
 
   /// <summary>
-  /// Reads a scope: the system, a component, or a box.
+  /// Reads a scope: the world view, the system, a component, or a box with a level of its own (not
+  /// an external system).
   /// </summary>
   /// <exception cref="FormatException">The text isn't one of the forms.</exception>
   /// <exception cref="DomainRuleException">An ID or code key in it isn't valid.</exception>
   public static CodeScopeRef ParseScope(string text)
   {
     string trimmed = text.Trim();
+    if (trimmed == WorldText)
+    {
+      return CodeScopeRef.ForWorld();
+    }
+
     if (trimmed == SystemText)
     {
       return CodeScopeRef.ForSystem();
@@ -56,12 +66,17 @@ public static class ScopeText
       return CodeScopeRef.ForComponent(componentId);
     }
 
+    if (trimmed.StartsWith(ExternalSystemPrefix, StringComparison.Ordinal))
+    {
+      throw NotAScopeOrBox(text);
+    }
+
     CodeBoxRef box = ParseBox(trimmed);
     return CodeScopeRef.ForBox(box);
   }
 
   /// <summary>
-  /// Reads a box: a component, a build unit, a package or a code node.
+  /// Reads a box: a component, an external system, a build unit, a package, a region or a code node.
   /// </summary>
   /// <exception cref="FormatException">The text isn't one of the forms.</exception>
   /// <exception cref="DomainRuleException">An ID or code key in it isn't valid.</exception>
@@ -74,6 +89,20 @@ public static class ScopeText
       ItemId componentId = ItemId.Parse(idText);
       CodeOwnerRef component = CodeOwnerRef.ForComponent(componentId);
       return CodeBoxRef.ForOwner(component);
+    }
+
+    if (trimmed.StartsWith(RegionPrefix, StringComparison.Ordinal))
+    {
+      ItemId regionId = ItemId.Parse(trimmed.Substring(RegionPrefix.Length));
+      CodeOwnerRef region = CodeOwnerRef.ForRegion(regionId);
+      return CodeBoxRef.ForOwner(region);
+    }
+
+    if (trimmed.StartsWith(ExternalSystemPrefix, StringComparison.Ordinal))
+    {
+      ItemId externalSystemId = ItemId.Parse(trimmed.Substring(ExternalSystemPrefix.Length));
+      CodeOwnerRef externalSystem = CodeOwnerRef.ForExternalSystem(externalSystemId);
+      return CodeBoxRef.ForOwner(externalSystem);
     }
 
     if (trimmed.StartsWith(NodePrefix, StringComparison.Ordinal))
@@ -135,12 +164,12 @@ public static class ScopeText
       return CodeOwnerRef.ForBuildUnit(buildUnit.ComponentId, buildUnit.Id);
     }
 
-    throw new FormatException($"\"{text}\" isn't a scope or box. Write one of: {Forms}.");
+    throw NotAScopeOrBox(text);
   }
 
   /// <summary>
   /// Reads one end of a link: <c>system</c> (the open system, whose ID is
-  /// <paramref name="systemId"/>), <c>external-system:&lt;id&gt;</c>, a build unit or, for a link
+  /// <paramref name="systemId"/>), <c>external-system:&lt;id&gt;</c>, <c>region:&lt;id&gt;</c>, a build unit or, for a link
   /// in a plan, a code node, whose kind <paramref name="codeKindOf"/> gives.
   /// </summary>
   /// <exception cref="FormatException">The text isn't a link end.</exception>
@@ -158,6 +187,12 @@ public static class ScopeText
       string idText = trimmed.Substring(ExternalSystemPrefix.Length);
       ItemId externalSystemId = ItemId.Parse(idText);
       return LinkEndRef.ForExternalSystem(externalSystemId);
+    }
+
+    if (trimmed.StartsWith(RegionPrefix, StringComparison.Ordinal))
+    {
+      ItemId regionId = ItemId.Parse(trimmed.Substring(RegionPrefix.Length));
+      return LinkEndRef.ForRegion(regionId);
     }
 
     if (trimmed.StartsWith(NodePrefix, StringComparison.Ordinal))
@@ -262,6 +297,11 @@ public static class ScopeText
       return ComponentPrefix + componentId.Value;
     }
 
+    if (scope.IsWorld)
+    {
+      return WorldText;
+    }
+
     return SystemText;
   }
 
@@ -301,6 +341,11 @@ public static class ScopeText
     if (end.Kind == ItemKind.ExternalSystem)
     {
       return ExternalSystemPrefix + end.Id?.Value;
+    }
+
+    if (end.Kind == ItemKind.Region)
+    {
+      return RegionPrefix + end.Id?.Value;
     }
 
     if (end.Kind == ItemKind.BuildUnit)
@@ -362,6 +407,21 @@ public static class ScopeText
       return PackageGroupPrefix + groupId.Value;
     }
 
+    if (owner.RegionId is ItemId regionId)
+    {
+      return RegionPrefix + regionId.Value;
+    }
+
+    if (owner.ExternalSystemId is ItemId externalSystemId)
+    {
+      return ExternalSystemPrefix + externalSystemId.Value;
+    }
+
+    if (owner.SystemId is not null)
+    {
+      return SystemText;
+    }
+
     return ComponentPrefix + owner.ComponentId?.Value;
   }
 
@@ -414,6 +474,11 @@ public static class ScopeText
 
     ItemKind kind = codeKindOf(box);
     return PlanItemRef.ForBox(kind, box);
+  }
+
+  private static FormatException NotAScopeOrBox(string text)
+  {
+    return new FormatException($"\"{text}\" isn't a scope or box. Write one of: {Forms}.");
   }
 
   private static FormatException NotABuildUnit(string text)

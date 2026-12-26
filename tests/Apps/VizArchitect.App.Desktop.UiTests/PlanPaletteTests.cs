@@ -6,6 +6,7 @@ using Avalonia.VisualTree;
 using CommunityToolkit.Mvvm.Input;
 using VizArchitect.App.Desktop.Map;
 using VizArchitect.App.Desktop.Tests.Fakes;
+using VizArchitect.App.Desktop.Text;
 using VizArchitect.App.Desktop.ViewModels;
 using VizArchitect.App.Desktop.Views;
 using VizArchitect.App.Fakes;
@@ -102,11 +103,47 @@ public class PlanPaletteTests
     SystemMapView mapView = window.FindControl<SystemMapView>(MainWindow.MapViewName)!;
     PalettePanel palette = mapView.FindControl<PalettePanel>(SystemMapView.PaletteName)!;
     List<Border> items = palette.GetVisualDescendants().OfType<Border>().Where(border => border.Classes.Contains(PalettePanel.PaletteItemClass)).ToList();
-    Assert.Equal(labels.Length, items.Count);
+    int regionEntry = 1;
+    Assert.Equal(labels.Length + regionEntry, items.Count);
     double paletteRight = palette.Bounds.Width;
     List<Rect> itemBounds = items.Select(item => new Rect(item.TranslatePoint(new Point(0, 0), palette)!.Value, item.Bounds.Size)).ToList();
     Assert.True(itemBounds.Select(bounds => bounds.Y).Distinct().Count() > 1, "The items are all on one row.");
     Assert.All(itemBounds, bounds => Assert.True(bounds.Right <= paletteRight, $"An item ends at {bounds.Right}, past the palette's edge at {paletteRight}."));
+  }
+
+  [AvaloniaFact]
+  public async Task DraggingRegionFromThePalette_AddsItInThePlan()
+  {
+    // Given
+    (MainWindowViewModel viewModel, FakeOpenSystem openSystem) = NewShopWithApi();
+    MainWindow window = await OpenShop(viewModel);
+    Settle(window, () => openSystem.OpenPlan(FakePlans.InPlansFolder(PlanId)));
+    RegionLookDto ring = new RegionLookDto(RegionShape.Circle, true, RegionBoxes.Color, new RegionArrangementDto(X: 200, Y: 200, Width: 240, Height: 240), null, null);
+    openSystem.AnswerCodeMap(request => RegionBoxes.Map(RegionBoxes.WithLook("ring", ring)));
+    Settle(window, () => viewModel.Map!.Level.Refresh());
+    SystemMapView mapView = window.FindControl<SystemMapView>(MainWindow.MapViewName)!;
+    MapCanvas canvas = mapView.FindControl<MapCanvas>(SystemMapView.CanvasName)!;
+    PlanItemDetailsPanel details = mapView.FindControl<PlanItemDetailsPanel>(SystemMapView.DetailsName)!;
+    PaletteItemViewModel regionItem = viewModel.Map!.Palette.Items.Single(item => item.Label == MapText.PaletteRegion);
+    Point ringMiddle = canvas.Viewport.ToScreenPoint(canvas.LaidOutBoxes[RegionBoxes.KeyOf("ring")].Center);
+
+    // When
+    Settle(window, () => canvas.DropPaletteItem(regionItem, ringMiddle));
+    details.FindControl<TextBox>("IdBox")!.Text = "core";
+    details.FindControl<TextBox>(PlanItemDetailsPanel.NameBoxName)!.Text = "Core";
+    ComboBox shapes = details.GetVisualDescendants().OfType<ComboBox>().Single(box => box.Name == "ShapeBox");
+    shapes.SelectedIndex = 1;
+    CheckBox hollow = details.GetVisualDescendants().OfType<CheckBox>().Single(box => box.Name == "HollowBox");
+    hollow.IsChecked = true;
+    bool isColorShown = details.GetVisualDescendants().OfType<RegionColorField>().Any();
+    Settle(window, () => details.FindControl<Button>(PlanItemDetailsPanel.ApplyButtonName)!.Command!.Execute(null));
+
+    // Then
+    RegionDto core = Assert.Single(openSystem.Current.Regions);
+    Assert.Equal(("Core", RegionShape.Circle, true), (core.Name, core.Shape, core.IsHollow));
+    Assert.Equal(ItemId.Parse("ring"), core.SurroundedById);
+    Assert.True(isColorShown);
+    Assert.False(details.IsVisible);
   }
 
   private static (MainWindowViewModel ViewModel, FakeOpenSystem OpenSystem) NewShopWithApi()

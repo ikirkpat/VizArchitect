@@ -3,6 +3,7 @@
              xmlns:text="using:VizArchitect.App.Desktop.Text"
              xmlns:core="using:VizArchitect.Core.Api"
              xmlns:vm="using:VizArchitect.App.Desktop.ViewModels"
+             xmlns:views="using:VizArchitect.App.Desktop.Views"
              x:Class="VizArchitect.App.Desktop.Views.PlanItemDetailsPanel"
              x:DataType="vm:PlanItemDetailsViewModel"
              IsVisible="{Binding IsShown}"
@@ -57,6 +58,30 @@
                  IsVisible="{Binding HasDescription}"
                  AcceptsReturn="True"
                  TextWrapping="Wrap" />
+        <ContentControl x:Name="RegionFields"
+                        Content="{Binding Region}"
+                        IsVisible="{Binding Region, Converter={x:Static ObjectConverters.IsNotNull}}"
+                        HorizontalContentAlignment="Stretch">
+          <ContentControl.ContentTemplate>
+            <DataTemplate x:DataType="vm:RegionDraftFieldsViewModel">
+              <StackPanel Spacing="4">
+                <TextBlock Text="{x:Static text:DialogText.ShapeLabel}" />
+                <ComboBox x:Name="ShapeBox"
+                          ItemsSource="{Binding Shapes}"
+                          SelectedItem="{Binding SelectedShape}"
+                          HorizontalAlignment="Stretch">
+                  <ComboBox.ItemTemplate>
+                    <DataTemplate x:DataType="vm:RegionShapeChoice">
+                      <TextBlock Text="{Binding Name}" />
+                    </DataTemplate>
+                  </ComboBox.ItemTemplate>
+                </ComboBox>
+                <CheckBox x:Name="HollowBox" Content="{x:Static text:DialogText.Hollow}" IsChecked="{Binding IsHollow}" />
+                <views:RegionColorField DataContext="{Binding Color}" />
+              </StackPanel>
+            </DataTemplate>
+          </ContentControl.ContentTemplate>
+        </ContentControl>
         <ItemsControl x:Name="DetailFields" ItemsSource="{Binding Details}" IsVisible="{Binding HasKind}">
           <ItemsControl.ItemTemplate>
             <DataTemplate x:DataType="vm:PlanDetailFieldViewModel">

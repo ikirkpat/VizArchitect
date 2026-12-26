@@ -285,6 +285,12 @@ public sealed partial class SoftwareSystem
       case ItemKind.ExternalSystem:
         ExternalSystemWithId(item.Id!);
         break;
+      case ItemKind.Region:
+        IndexOfRegion(item.Id!);
+        break;
+      case ItemKind.RegionPlacement:
+        RequireNodeExists(item.Node!);
+        break;
       default:
         throw new ArgumentException($"A plan can't remove a {item.Kind} yet.", nameof(item));
     }

@@ -35,6 +35,11 @@ public static class PlanItemNames
       return StepNameOf(place, system);
     }
 
+    if (place.Node is not null)
+    {
+      return place.Node.PackageName ?? Of(place.PlacedItem, system);
+    }
+
     return place.Kind switch
     {
       ItemKind.System => system.Name,
@@ -43,6 +48,7 @@ public static class PlanItemNames
       ItemKind.ExternalSystem => system.ExternalSystems.FirstOrDefault(external => external.Id == place.Id)?.Name ?? place.Id!.Value,
       ItemKind.PackageGroup => system.PackageGroups.FirstOrDefault(group => group.Id == place.Id)?.Name ?? place.Id!.Value,
       ItemKind.PackageGroupMember => place.PackageName!,
+      ItemKind.Region => system.Regions.FirstOrDefault(region => region.Id == place.Id)?.Name ?? place.Id!.Value,
       _ => system.ExternalPackages.FirstOrDefault(package => package.Key == place.CodeOwner!.PackageKey)?.Name ?? place.CodeOwner!.PackageKey!,
     };
   }

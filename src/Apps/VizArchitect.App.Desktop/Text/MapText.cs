@@ -80,6 +80,9 @@ public static class MapText
   /// <summary>Shown on a code level with nothing public in it.</summary>
   public const string NoPublicCodeHint = "There's no public code here.";
 
+  /// <summary>Shown on an opened region's level when nothing is in it.</summary>
+  public const string EmptyRegionHint = "Nothing is in this region yet. Right-click to add a region, or use Move to Region… on another level.";
+
   /// <summary>Shown between two breadcrumbs above the map.</summary>
   public const string BreadcrumbSeparator = "›";
 
@@ -160,6 +163,27 @@ public static class MapText
 
   /// <summary>Adds a region where the map was right-clicked: a map menu item.</summary>
   public const string AddRegion = "Add Region…";
+
+  /// <summary>Adds a region fitted to a part of the one right-clicked: a region menu item.</summary>
+  public const string AddSubRegion = "Add Sub-region…";
+
+  /// <summary>Fits a nested region to the one it's in: a region menu item.</summary>
+  public const string MakeSubRegion = "Make Sub-region";
+
+  /// <summary>Divides a region equally between its sub-regions: a region menu item.</summary>
+  public const string ShareEqually = "Share Equally";
+
+  /// <summary>Edits a region's details: a region menu item.</summary>
+  public const string EditRegion = "Edit…";
+
+  /// <summary>Renames a region: a region menu item.</summary>
+  public const string RenameRegion = "Rename…";
+
+  /// <summary>Changes a region's color: a region menu item.</summary>
+  public const string RegionColor = "Color…";
+
+  /// <summary>Removes a region and keeps the nodes in it: a region menu item.</summary>
+  public const string RemoveRegion = "Remove";
 
   /// <summary>The menu item that puts the selected external packages in a new package group.</summary>
   public const string GroupPackages = "Group Packages";
@@ -284,6 +308,12 @@ public static class MapText
   /// <summary>The key, with the platform's command key, that runs Move to Component….</summary>
   public const string MoveToComponentShortcutKey = "M";
 
+  /// <summary>Puts what's selected in a region picked in a dialog: a node or region menu item.</summary>
+  public const string MoveToRegion = "Move to Region…";
+
+  /// <summary>Takes what's selected out of its region: a placed node's or nested region's menu item.</summary>
+  public const string RemoveFromRegion = "Remove from Region";
+
   /// <summary>Removes the selected build unit: a build unit menu item.</summary>
   public const string RemoveBuildUnit = "Remove";
 
@@ -405,6 +435,9 @@ public static class MapText
 
   /// <summary>The palette entry that adds a component.</summary>
   public const string PaletteComponent = "Component";
+
+  /// <summary>The palette entry for a region.</summary>
+  public const string PaletteRegion = "Region";
 
   /// <summary>The palette entry that adds a build unit.</summary>
   public const string PaletteBuildUnit = "Build unit";

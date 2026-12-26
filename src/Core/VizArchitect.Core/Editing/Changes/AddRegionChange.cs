@@ -1,39 +1,31 @@
-using VizArchitect.Core.Storage;
 using VizArchitect.Core.Systems;
 using VizArchitect.Domain.Common;
 
 namespace VizArchitect.Core.Editing.Changes;
 
 /// <summary>
-/// Adds a region with nothing in it. The next save writes its file.
+/// Adds a region with nothing in it, in another's hollow middle when one is named.
 /// </summary>
-public sealed class AddRegionChange : ISystemChange
+public sealed class AddRegionChange : RegionChange
 {
   private readonly Region region;
+  private readonly ItemId? outerId;
 
   /// <summary>
   /// Creates the change.
   /// </summary>
   /// <param name="region">The region to add.</param>
-  public AddRegionChange(Region region)
+  /// <param name="outerId">The ID of the hollow region to put around it; null for none.</param>
+  public AddRegionChange(Region region, ItemId? outerId = null)
   {
     this.region = region;
-    FilesToWrite = new[] { ItemRef.ForRegion(region.Id) };
+    this.outerId = outerId;
   }
 
   /// <inheritdoc />
-  public IReadOnlyList<ItemRef> FilesToWrite { get; }
-
-  /// <inheritdoc />
-  public IReadOnlyList<ItemRef> FilesToDelete { get; } = Array.Empty<ItemRef>();
-
-  /// <inheritdoc />
-  public ChangeSummary? Summary { get; private set; }
-
-  /// <inheritdoc />
-  public void ApplyTo(SoftwareSystem system)
+  protected override ChangeSummary Change(SoftwareSystem system)
   {
-    system.AddRegion(region);
-    Summary = ChangeSummary.ForOne(ChangeAction.Added, ItemKind.Region, region.Name);
+    system.AddRegion(region, outerId);
+    return ChangeSummary.ForOne(ChangeAction.Added, ItemKind.Region, region.Name);
   }
 }

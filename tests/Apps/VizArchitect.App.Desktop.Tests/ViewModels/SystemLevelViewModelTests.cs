@@ -509,4 +509,71 @@ public class SystemLevelViewModelTests
     // Then
     Assert.False(level.ExpandDiffsCommand.CanExecute(null));
   }
+
+  [Fact]
+  public void Boxes_WithRegions_ComeFromTheCodeMap()
+  {
+    // Given
+    FakeOpenSystem openSystem = OpenSystemWithARegion();
+
+    // When
+    SystemLevelViewModel level = new SystemLevelViewModel(openSystem, new ScriptedDialogService(), OpenNothing, new MapActivity(new InlineBackgroundRunner()));
+
+    // Then
+    Assert.True(openSystem.CodeMapRequests[^1].ShowsRegions);
+    Assert.Equal(new[] { RegionBoxes.KeyOf("domain"), "billing" }, level.Boxes.Select(box => box.Key));
+    MapBoxViewModel orders = Assert.Single(level.Boxes[0].Children);
+    Assert.Equal("orders", orders.Key);
+    Assert.Equal(ItemId.Parse("orders"), orders.Id);
+  }
+
+  [Fact]
+  public void Boxes_WithRegionsTurnedOff_AreOnlyTheComponents()
+  {
+    // Given
+    FakeOpenSystem openSystem = OpenSystemWithARegion();
+    openSystem.AnswerCodeMap(request => request.ShowsRegions ? RegionBoxes.Map(RegionBoxes.Circle("domain")) : RegionBoxes.Map());
+    CodeShowOptions options = CodeShowOptions.Default with { ShowsRegions = false };
+
+    // When
+    SystemLevelViewModel level = new SystemLevelViewModel(
+      openSystem,
+      new ScriptedDialogService(),
+      OpenNothing,
+      new MapActivity(new InlineBackgroundRunner()),
+      () => options);
+
+    // Then
+    Assert.Equal(new[] { "orders", "billing" }, level.Boxes.Select(box => box.Key));
+  }
+
+  [Fact]
+  public void SelectingARegion_TurnsOffTheComponentCommands()
+  {
+    // Given
+    FakeOpenSystem openSystem = OpenSystemWithARegion();
+    SystemLevelViewModel level = new SystemLevelViewModel(openSystem, new ScriptedDialogService(), OpenNothing, new MapActivity(new InlineBackgroundRunner()));
+
+    // When
+    level.Selection.Replace(level.Boxes[0]);
+
+    // Then
+    Assert.False(level.EditComponentCommand.CanExecute(null));
+    Assert.False(level.RenameComponentCommand.CanExecute(null));
+    Assert.False(level.RemoveComponentCommand.CanExecute(null));
+    Assert.False(level.OpenSelectedComponentCommand.CanExecute(null));
+    Assert.DoesNotContain(level.BoxMenuItems, item => item.Header == MapText.EditComponent);
+  }
+
+  // Orders is in the Domain region; Billing isn't in any.
+  private static FakeOpenSystem OpenSystemWithARegion()
+  {
+    FakeOpenSystem openSystem = NewOpenSystem();
+    openSystem.AddComponent(ItemId.Parse("orders"), "Orders", null);
+    openSystem.AddComponent(ItemId.Parse("billing"), "Billing", null);
+    CodeBoxDto orders = RegionBoxes.Box(CodeOwnerRef.ForComponent(ItemId.Parse("orders")), "Orders");
+    CodeBoxDto billing = RegionBoxes.Box(CodeOwnerRef.ForComponent(ItemId.Parse("billing")), "Billing");
+    openSystem.ScriptCodeMap(CodeScopeRef.ForSystem(), RegionBoxes.Map(RegionBoxes.Circle("domain", orders), billing));
+    return openSystem;
+  }
 }

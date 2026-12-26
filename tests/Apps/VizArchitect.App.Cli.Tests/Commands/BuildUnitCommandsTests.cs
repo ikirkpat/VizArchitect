@@ -171,6 +171,26 @@ public class BuildUnitCommandsTests
   }
 
   [Fact]
+  public async Task Move_IntoAComponentInARegion_ReportsDroppedPlacements()
+  {
+    // Given
+    FakeSystemSessions sessions = new FakeSystemSessions();
+    FakeOpenSystem openSystem = SampleSystem.PutIn(sessions);
+    CodeBoxRef data = CodeBoxRef.ForOwner(CodeOwnerRef.ForBuildUnit(SampleSystem.CoreId, SampleSystem.DataId));
+    openSystem.PlacementsDropped = new[] { new PlacementDto(data, "Data", "«project»", ItemId.Parse("domain"), "Domain", true) };
+    CliRun run = new CliRun(sessions);
+
+    // When
+    CliAnswer answer = await run.Run("build-unit", "move", "core", "data", "--to", "billing");
+
+    // Then
+    Assert.Equal(AnswerWriter.OkExitCode, answer.ExitCode);
+    JsonElement dropped = Assert.Single(answer.Result.GetProperty("droppedPlacements").EnumerateArray());
+    Assert.Equal("build-unit:core/data", dropped.GetProperty("box").GetString());
+    Assert.Equal("domain", dropped.GetProperty("region").GetString());
+  }
+
+  [Fact]
   public async Task Revert_UnderAPlan_RevertsIt()
   {
     // Given

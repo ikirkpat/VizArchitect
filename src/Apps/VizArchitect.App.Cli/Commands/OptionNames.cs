@@ -38,7 +38,7 @@ public static class OptionNames
   /// <summary>Which branch of the parent step a flow step goes in.</summary>
   public const string Branch = "--branch";
 
-  /// <summary>The flow step a step goes right after.</summary>
+  /// <summary>What an item goes after: a step in a flow, or a sub-region in its region.</summary>
   public const string After = "--after";
 
   /// <summary>An item's description.</summary>
@@ -82,4 +82,46 @@ public static class OptionNames
 
   /// <summary>How many build units to read at the same time, for one generate run.</summary>
   public const string Parallel = "--parallel";
+
+  /// <summary>A region's shape.</summary>
+  public const string Shape = "--shape";
+
+  /// <summary>Whether a region has an empty middle.</summary>
+  public const string Hollow = "--hollow";
+
+  /// <summary>The hollow region a region goes in the middle of.</summary>
+  public const string MiddleOf = "--middle-of";
+
+  /// <summary>Whether a region is a fitted part of its parent.</summary>
+  public const string SubRegion = "--sub-region";
+
+  /// <summary>How far right a region's center is.</summary>
+  public const string X = "--x";
+
+  /// <summary>How far down a region's center is.</summary>
+  public const string Y = "--y";
+
+  /// <summary>How far a region is turned.</summary>
+  public const string Rotation = "--rotation";
+
+  /// <summary>A region's width.</summary>
+  public const string Width = "--width";
+
+  /// <summary>A region's height.</summary>
+  public const string Height = "--height";
+
+  /// <summary>The width of a hollow region's middle.</summary>
+  public const string MiddleWidth = "--middle-width";
+
+  /// <summary>The height of a hollow region's middle.</summary>
+  public const string MiddleHeight = "--middle-height";
+
+  /// <summary>The part of its parent a sub-region takes up.</summary>
+  public const string Share = "--share";
+
+  /// <summary>A region's color.</summary>
+  public const string Color = "--color";
+
+  /// <summary>The map level a region is made or arranged on.</summary>
+  public const string Level = "--level";
 }

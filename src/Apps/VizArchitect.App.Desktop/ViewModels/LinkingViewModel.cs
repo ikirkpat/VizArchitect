@@ -1,4 +1,5 @@
 using VizArchitect.Core.Api;
+using VizArchitect.Domain.Common;
 
 namespace VizArchitect.App.Desktop.ViewModels;
 
@@ -62,13 +63,19 @@ public sealed class LinkingViewModel
 
   /// <summary>
   /// What a box would make of the link: the pair it would be linked through, or why it can't be
-  /// the target. Null for the source itself, and for a box Core gave no verdict.
+  /// the target. Null for the source itself, and for a box Core gave no verdict. Regions only link
+  /// to regions, and one can have the same ID as another item.
   /// </summary>
   public LinkTargetDto? VerdictFor(MapBoxViewModel box)
   {
-    if (box.Key == Source.Key || Targets is null)
+    if (box.Key == Source.Key || Targets is null || box.IsRegion != Source.IsRegion)
     {
       return null;
+    }
+
+    if (box.RegionId is ItemId regionId)
+    {
+      return Targets.Targets.TryGetValue(regionId, out LinkTargetDto regionVerdict) ? regionVerdict : null;
     }
 
     if (box.Node is CodeBoxRef node && Targets.CodeTargets is not null)

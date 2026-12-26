@@ -226,6 +226,36 @@ public class SystemMapperTests
   }
 
   [Fact]
+  public void ToDto_ASubRegion_SaysItsPlaceAmongItsParentsOnEachLevel()
+  {
+    // Given
+    RegionColor pink = RegionColor.Parse("#F8BBD0");
+    MapLevelKey level = MapLevelKey.ForSystem();
+    ItemId ringId = ItemId.Parse("ring");
+    Region ring = new Region(ringId, "Ring", pink, level) { Shape = RegionShape.Circle };
+    Region first = new Region(ItemId.Parse("first"), "First", pink, level)
+    {
+      ParentId = ringId,
+      SubRegionNumber = 1,
+      Arrangements = new[] { new RegionArrangement(level) { Place = 2 } },
+    };
+    Region second = new Region(ItemId.Parse("second"), "Second", pink, level)
+    {
+      ParentId = ringId,
+      SubRegionNumber = 2,
+      Arrangements = new[] { new RegionArrangement(level) { Place = 1 } },
+    };
+    SoftwareSystem system = SoftwareSystem.Restore(ItemId.Parse("shop"), "Shop", null, null, null, Array.Empty<Component>(), regions: new[] { ring, first, second });
+
+    // When
+    SystemDto dto = SystemMapper.ToDto(system, NoMarks, NoLanguages);
+
+    // Then
+    Assert.Equal(2, Assert.Single(dto.Regions[1].Levels).Order);
+    Assert.Equal(1, Assert.Single(dto.Regions[2].Levels).Order);
+  }
+
+  [Fact]
   public void ToDto_CopiesTheSystemItsComponentsAndTheirBuildUnits()
   {
     // Given

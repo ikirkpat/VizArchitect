@@ -203,6 +203,24 @@ public static class DialogText
   /// <summary>The title of the dialog that adds a region.</summary>
   public const string AddRegionTitle = "Add region";
 
+  /// <summary>The title of the dialog that adds a sub-region.</summary>
+  public const string AddSubRegionTitle = "Add sub-region";
+
+  /// <summary>The title of the dialog that edits a region.</summary>
+  public const string EditRegionTitle = "Edit region";
+
+  /// <summary>The title of the dialog that renames a region.</summary>
+  public const string RenameRegionTitle = "Rename region";
+
+  /// <summary>The title of the dialog that changes only a region's color.</summary>
+  public const string RegionColorTitle = "Region color";
+
+  /// <summary>The title of the question asked before nested regions are removed.</summary>
+  public const string RemoveRegionsTitle = "Remove regions";
+
+  /// <summary>The question asked before nested regions are removed. Their names follow, one to a line.</summary>
+  public const string NestedRegionsRemovedIntro = "These regions are nested in what you're removing, and will be removed too. The nodes in them stay in the system.";
+
   /// <summary>The label of a region's shapes.</summary>
   public const string ShapeLabel = "Shape";
 
@@ -470,8 +488,35 @@ public static class DialogText
   /// <summary>Why Move to Component… can't move anything yet: no component is picked.</summary>
   public const string PickAComponentReason = "Pick a component to move the build units into.";
 
-  /// <summary>Moves the build units into the picked component.</summary>
+  /// <summary>Moves the items into the picked component or region.</summary>
   public const string Move = "Move";
+
+  /// <summary>The title of Move to Region….</summary>
+  public const string MoveToRegionTitle = "Move to Region";
+
+  /// <summary>The hint in Move to Region…'s search box.</summary>
+  public const string MoveToRegionSearchPlaceholder = "Part of a region's name";
+
+  /// <summary>How to pick a region in Move to Region….</summary>
+  public const string MoveToRegionHint = "Use the arrow keys and Enter, or double-click a region, to move what's selected into it.";
+
+  /// <summary>Why Move to Region… can't move anything yet: no region is picked.</summary>
+  public const string PickARegionReason = "Pick a region to move into.";
+
+  /// <summary>The title of the question asked before a move drops placements or connections.</summary>
+  public const string MoveDropsTitle = "Move Anyway?";
+
+  /// <summary>What comes before the nodes a move takes out of their regions.</summary>
+  public const string PlacementsDroppedIntro = "These are inside what you're moving, and would leave their own regions:";
+
+  /// <summary>A node a move takes out of its region: its name and the region's.</summary>
+  public const string PlacementDroppedFormat = "• {0}, in {1}";
+
+  /// <summary>What comes before the connections a move removes.</summary>
+  public const string ConnectionsDroppedIntro = "These connections would be removed, since a region can't be connected to one it's in:";
+
+  /// <summary>A connection a move removes: its source, its pattern and its target.</summary>
+  public const string ConnectionDroppedFormat = "• {0} {1} {2}";
 
   /// <summary>What goes between the names of the items holding a found item.</summary>
   public const string FindContextSeparator = " › ";

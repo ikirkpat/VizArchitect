@@ -220,6 +220,75 @@ public class RegionLayoutTests
     Assert.True(size.Height > saved.Height);
   }
 
+  [Theory]
+  [InlineData(RegionShape.Rectangle)]
+  [InlineData(RegionShape.Circle)]
+  public void FittedSize_OfAClosedSolidRegion_IsTheUsualBoxSize(RegionShape shape)
+  {
+    // Given
+    RegionToPlace closed = new RegionToPlace(RegionKey, shape, NameSize, Size: new Size(900, 700), IsClosed: true);
+
+    // When
+    Size size = RegionLayout.FittedSize(closed);
+
+    // Then
+    Assert.Equal(BoxPlacements.BoxSize.Width, size.Width);
+    Assert.True(size.Height < 700);
+  }
+
+  [Fact]
+  public void FittedSize_OfAClosedHollowRegion_IsAThinBandWithItsName()
+  {
+    // Given
+    Size middle = new Size(300, 300);
+    RegionToPlace closed = new RegionToPlace(RegionKey, RegionShape.Circle, NameSize, IsHollow: true, Size: new Size(900, 900), MiddleSize: middle, IsClosed: true);
+
+    // When
+    RegionPlacements placements = RegionLayout.PlaceContents(closed, Center);
+
+    // Then
+    RegionOutline outline = placements.Outlines[RegionKey];
+    Assert.Equal(middle.Width, outline.MiddleOutline!.Size.Width, 0);
+    Assert.InRange(outline.Size.Width, middle.Width + (2 * NameSize.Height), 700);
+    AssertHeldWithNoOverlaps(placements, closed);
+  }
+
+  [Fact]
+  public void PlaceContents_WithAClosedInnerLayer_PullsInTheInnerEdgeAndKeepsTheOuter()
+  {
+    // Given
+    Size outerSize = new Size(900, 900);
+    RegionToPlace inner = new RegionToPlace("inner", RegionShape.Circle, NameSize, Size: new Size(500, 500));
+    RegionToPlace outer = new RegionToPlace(RegionKey, RegionShape.Circle, NameSize, IsHollow: true, Size: outerSize, Middle: inner);
+
+    // When
+    RegionPlacements closed = RegionLayout.PlaceContents(outer with { Middle = inner with { IsClosed = true } }, Center);
+
+    // Then
+    RegionOutline outline = closed.Outlines[RegionKey];
+    Assert.Equal(outerSize.Width, outline.Size.Width, 0);
+    Assert.Equal(closed.Outlines["inner"].Size.Width, outline.MiddleOutline!.Size.Width, 0);
+    Assert.True(outline.MiddleOutline.Size.Width < 500);
+  }
+
+  [Fact]
+  public void PlaceContents_AClosedSubRegion_IsOnlyAsBigAsItsName()
+  {
+    // Given
+    RegionToPlace first = SubRegion("first", 0) with { Share = 0.5 };
+    RegionToPlace second = SubRegion("second", 0) with { Share = 0.5 };
+    RegionToPlace region = new RegionToPlace(RegionKey, RegionShape.Circle, NameSize, Size: new Size(1200, 1200), SubRegions: new[] { first, second });
+
+    // When
+    RegionPlacements open = RegionLayout.PlaceContents(region, Center);
+    RegionPlacements closed = RegionLayout.PlaceContents(region with { SubRegions = new[] { first with { IsClosed = true }, second } }, Center);
+
+    // Then
+    Assert.Equal(open.Outlines[RegionKey].Size.Width, closed.Outlines[RegionKey].Size.Width, 0);
+    Assert.True(closed.Outlines["first"].Area < open.Outlines["first"].Area / 2);
+    Assert.True(closed.Outlines["second"].Area <= (open.Outlines[RegionKey].Area / 2) + 1);
+  }
+
   private static RegionToPlace SubRegion(string key, int boxes)
   {
     return new RegionToPlace(key, RegionShape.Rectangle, NameSize, Boxes: Boxes(key, boxes));

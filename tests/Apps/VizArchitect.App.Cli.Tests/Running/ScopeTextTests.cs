@@ -41,6 +41,23 @@ public class ScopeTextTests
   }
 
   [Fact]
+  public void Parse_ReadsTheWorldAndARegion_AndWritesThemBack()
+  {
+    // Given
+    CodeBoxRef region = CodeBoxRef.ForOwner(CodeOwnerRef.ForRegion(ItemId.Parse("back-end")));
+
+    // When
+    CodeScopeRef world = ScopeText.ParseScope("world");
+    CodeScopeRef regionScope = ScopeText.ParseScope("region:back-end");
+
+    // Then
+    Assert.Equal(CodeScopeRef.ForWorld(), world);
+    Assert.Equal(CodeScopeRef.ForBox(region), regionScope);
+    Assert.Equal("world", ScopeText.Format(world));
+    Assert.Equal("region:back-end", ScopeText.Format(regionScope));
+  }
+
+  [Fact]
   public void ParseLinkEnd_ANodeForm_GivesACodeEnd()
   {
     // Given
@@ -128,5 +145,32 @@ public class ScopeTextTests
 
     // Then
     Assert.Throws<FormatException>(Read);
+  }
+
+  [Fact]
+  public void AnExternalSystem_IsABoxButNotAScope()
+  {
+    // Given
+    string text = "external-system:stripe";
+
+    // When
+    CodeBoxRef box = ScopeText.ParseBox(text);
+    void ReadScope() => ScopeText.ParseScope(text);
+
+    // Then
+    Assert.Equal(CodeBoxRef.ForOwner(CodeOwnerRef.ForExternalSystem(ItemId.Parse("stripe"))), box);
+    Assert.Equal(text, ScopeText.Format(box));
+    Assert.Throws<FormatException>(ReadScope);
+  }
+
+  [Fact]
+  public void RegionLinkEnd_ReadsAndWritesTheSameText()
+  {
+    // When
+    LinkEndRef end = ScopeText.ParseLinkEnd("region:domain", ShopId, node => ItemKind.Type);
+
+    // Then
+    Assert.Equal(LinkEndRef.ForRegion(ItemId.Parse("domain")), end);
+    Assert.Equal("region:domain", ScopeText.Format(end));
   }
 }

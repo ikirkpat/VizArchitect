@@ -90,6 +90,58 @@ public class ChangeSummaryCoverageTests
         return new RemovePackageGroupChange(ItemId.Parse("logging"));
       },
       system => new AddRegionChange(SampleRegion("core", "Core")),
+      system =>
+      {
+        system.AddRegion(SampleRegion("core", "Core"));
+        return new EditRegionChange(ItemId.Parse("core"), ItemId.Parse("core"), "Center", null, RegionShape.Oval, false, RegionColor.Parse("#F8BBD0"));
+      },
+      system =>
+      {
+        system.AddRegion(SampleRegion("core", "Core"));
+        return new RemoveRegionChange(ItemId.Parse("core"));
+      },
+      system =>
+      {
+        system.AddRegion(SampleRegion("core", "Core"));
+        RegionItem item = new RegionItem(CodeOwner.ForComponent(system.Components[0].Id), null);
+        RegionMove move = new RegionMove(new[] { item }, ItemId.Parse("core"));
+        return new MoveToRegionChange(move, MapLevelKey.ForSystem(), Array.Empty<RegionPlace>());
+      },
+      system =>
+      {
+        system.AddRegion(SampleRegion("core", "Core"));
+        RegionArrangement turned = new RegionArrangement(MapLevelKey.ForSystem()) { Rotation = 30 };
+        return new ArrangeRegionsChange(new[] { new RegionPlace(ItemId.Parse("core"), turned) });
+      },
+      system =>
+      {
+        system.AddRegion(SampleRegion("core", "Core"));
+        system.AddRegion(SampleRegion("ring", "Ring") with { IsHollow = true });
+        return new SurroundRegionChange(ItemId.Parse("core"), ItemId.Parse("ring"), MapLevelKey.ForSystem(), Array.Empty<RegionPlace>());
+      },
+      system =>
+      {
+        system.AddRegion(SampleRegion("core", "Core"));
+        return new AddSubRegionChange(SampleRegion("part", "Part") with { ParentId = ItemId.Parse("core") });
+      },
+      system =>
+      {
+        system.AddRegion(SampleRegion("core", "Core"));
+        system.AddRegion(SampleRegion("part", "Part") with { ParentId = ItemId.Parse("core") });
+        return new MakeSubRegionChange(ItemId.Parse("part"));
+      },
+      system =>
+      {
+        system.AddRegion(SampleRegion("core", "Core"));
+        system.AddSubRegion(SampleRegion("part", "Part") with { ParentId = ItemId.Parse("core") });
+        return new MoveSubRegionChange(ItemId.Parse("part"), null, MapLevelKey.ForSystem());
+      },
+      system =>
+      {
+        system.AddRegion(SampleRegion("core", "Core"));
+        system.AddSubRegion(SampleRegion("part", "Part") with { ParentId = ItemId.Parse("core") });
+        return new ShareRegionEquallyChange(ItemId.Parse("core"), null, MapLevelKey.ForSystem());
+      },
       system => new RemoveItemsChange(new[] { VizArchitect.Core.Planning.PlanItemRef.ForComponent(system.Components[0].Id) }),
       system => new GenerateCodeChange(Array.Empty<PlannedBuildUnit>(), Array.Empty<ReadOutcome>(), Array.Empty<ExternalPackage>(), clock.Now),
       system => new StartPlanChange(ItemId.Parse("later"), "Later", null, Array.Empty<string>(), clock),

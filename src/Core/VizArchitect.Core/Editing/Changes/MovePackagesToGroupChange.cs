@@ -6,7 +6,7 @@ namespace VizArchitect.Core.Editing.Changes;
 
 /// <summary>
 /// Moves external packages, by name, into a package group, or out of their groups. The next save
-/// writes the file of every group whose packages changed.
+/// writes the file of every group whose packages changed, and of every region one left.
 /// </summary>
 public sealed class MovePackagesToGroupChange : ISystemChange
 {
@@ -41,10 +41,12 @@ public sealed class MovePackagesToGroupChange : ISystemChange
   public void ApplyTo(SoftwareSystem system)
   {
     IReadOnlyList<PackageGroup> before = system.PackageGroups.ToList();
+    List<Region> regionsBefore = system.Regions.ToList();
     PackageGroup? left = packageNames.Select(system.GroupOfPackage).FirstOrDefault(group => group is not null);
     system.MovePackagesToGroup(packageNames, groupId, home);
 
-    filesToWrite = PackageGroupFiles.OfGroupsThatChanged(before, system.PackageGroups).ToList();
+    IEnumerable<ItemRef> regionFiles = RegionFiles.OfRegionsThatChanged(regionsBefore, system.Regions);
+    filesToWrite = PackageGroupFiles.OfGroupsThatChanged(before, system.PackageGroups).Concat(regionFiles).ToList();
     Summary = SummaryOf(system, left);
   }
 

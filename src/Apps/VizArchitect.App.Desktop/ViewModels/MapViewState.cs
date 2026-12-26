@@ -10,6 +10,7 @@ namespace VizArchitect.App.Desktop.ViewModels;
 /// <param name="ShowsPlatformLibraries">View → Show Platform Libraries.</param>
 /// <param name="ShowsExternalPackages">View → Show External Packages.</param>
 /// <param name="ShowsOtherBuildUnits">View → Show Other Build Units.</param>
+/// <param name="IsShowingRegions">View → Architectural Shape View.</param>
 /// <param name="IsDiffsOnly">View → Diffs → Show Only Diffs.</param>
 /// <param name="IsPrimarilyNodes">View → Diffs → Primarily Nodes.</param>
 /// <param name="IsShowingRemoved">View → Diffs → Show Removed.</param>
@@ -25,6 +26,7 @@ public sealed record MapViewState(
   bool ShowsPlatformLibraries,
   bool ShowsExternalPackages,
   bool ShowsOtherBuildUnits,
+  bool IsShowingRegions,
   bool IsDiffsOnly,
   bool IsPrimarilyNodes,
   bool IsShowingRemoved,

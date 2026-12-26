@@ -31,6 +31,8 @@ public partial class MainWindowViewModel : ObservableObject
   [NotifyPropertyChangedFor(nameof(IsLayingOutTopToBottom))]
   [NotifyPropertyChangedFor(nameof(IsLayingOutLeftToRight))]
   [NotifyPropertyChangedFor(nameof(IsShowingOtherBuildUnits))]
+  [NotifyCanExecuteChangedFor(nameof(ToggleRegionsCommand))]
+  [NotifyPropertyChangedFor(nameof(IsShowingRegions))]
   [NotifyPropertyChangedFor(nameof(IsGroupedByFolder))]
   [NotifyPropertyChangedFor(nameof(IsDiffsOnly))]
   [NotifyCanExecuteChangedFor(nameof(ToggleDiffsOnlyCommand))]
@@ -96,6 +98,11 @@ public partial class MainWindowViewModel : ObservableObject
   /// View → Show Other Build Units is checked.
   /// </summary>
   public bool IsShowingOtherBuildUnits => Map?.ShowsOtherBuildUnits == true;
+
+  /// <summary>
+  /// Whether the map shows regions: View → Architectural Shape View is checked.
+  /// </summary>
+  public bool IsShowingRegions => Map?.IsShowingRegions == true;
 
   /// <summary>
   /// Whether every level hides the boxes outside the open plan's diffs: View → Diffs → Show Only
@@ -304,6 +311,13 @@ public partial class MainWindowViewModel : ObservableObject
     OnPropertyChanged(nameof(IsShowingOtherBuildUnits));
   }
 
+  // View → Architectural Shape View: screen state only, never saved.
+  [RelayCommand(CanExecute = nameof(HasOpenSystem))]
+  private void ToggleRegions()
+  {
+    Map!.IsShowingRegions = !Map.IsShowingRegions;
+  }
+
   // View → Diffs → Show Only Diffs: screen state only, never saved. The Diffs submenu shows only
   // while a plan is open.
   [RelayCommand(CanExecute = nameof(HasOpenSystem))]
@@ -363,6 +377,12 @@ public partial class MainWindowViewModel : ObservableObject
     if (args.PropertyName == nameof(SystemMapViewModel.IsDiffsOnly))
     {
       OnPropertyChanged(nameof(IsDiffsOnly));
+    }
+
+    // Picking a region in a list turns the regions on.
+    if (args.PropertyName == nameof(SystemMapViewModel.IsShowingRegions))
+    {
+      OnPropertyChanged(nameof(IsShowingRegions));
     }
 
     if (args.PropertyName == nameof(SystemMapViewModel.IsPrimarilyNodes))

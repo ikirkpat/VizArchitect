@@ -21,10 +21,11 @@
              AcceptsReturn="True"
              Height="60"
              TextWrapping="Wrap" />
-    <TextBlock Text="{x:Static text:DialogText.ShapeLabel}" />
+    <TextBlock Text="{x:Static text:DialogText.ShapeLabel}" IsVisible="{Binding AsksForShape}" />
     <ComboBox x:Name="ShapeBox"
               ItemsSource="{Binding Shapes}"
               SelectedItem="{Binding SelectedShape}"
+              IsVisible="{Binding AsksForShape}"
               HorizontalAlignment="Stretch">
       <ComboBox.ItemTemplate>
         <DataTemplate x:DataType="vm:RegionShapeChoice">
@@ -32,7 +33,10 @@
         </DataTemplate>
       </ComboBox.ItemTemplate>
     </ComboBox>
-    <CheckBox x:Name="HollowBox" Content="{x:Static text:DialogText.Hollow}" IsChecked="{Binding IsHollow}" />
+    <CheckBox x:Name="HollowBox"
+              Content="{x:Static text:DialogText.Hollow}"
+              IsChecked="{Binding IsHollow}"
+              IsVisible="{Binding AsksForShape}" />
     <views:RegionColorField x:Name="ColorField" DataContext="{Binding Color}" />
     <TextBlock Text="{Binding ErrorMessage}"
                Foreground="Firebrick"

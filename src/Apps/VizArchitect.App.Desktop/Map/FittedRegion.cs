@@ -12,10 +12,12 @@ namespace VizArchitect.App.Desktop.Map;
 /// <param name="Items">What's directly in it, its name first, with their spots.</param>
 /// <param name="Divisions">Its sub-regions.</param>
 /// <param name="Middle">The region it surrounds; null when there's none.</param>
+/// <param name="Needs">What its sub-regions asked for; null when it isn't divided.</param>
 public sealed record FittedRegion(
   RegionToPlace Region,
   Point Offset,
   RegionOutline Outline,
   IReadOnlyList<PlacedItem> Items,
   IReadOnlyList<FittedRegion> Divisions,
-  FittedRegion? Middle);
+  FittedRegion? Middle,
+  DivisionNeeds? Needs = null);

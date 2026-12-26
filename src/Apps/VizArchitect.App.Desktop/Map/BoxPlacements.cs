@@ -10,7 +10,9 @@ namespace VizArchitect.App.Desktop.Map;
 /// the list (such as one the user hid) gets its spot back if it returns. Only boxes with no spot
 /// are placed. Boxes inside an expanded box are placed inside it by <see cref="NestedBoxLayout"/>,
 /// keyed by their own full keys, and keep their spots inside it the same way. Any box can be moved:
-/// a top box anywhere, a box inside an expanded box within that box. Spots are never saved.
+/// a top box anywhere, a box inside an expanded box within that box. These spots are never saved.
+/// A region goes where it was saved, or is placed like any other box if it wasn't; what's in it is
+/// placed by <see cref="RegionSpots"/>.
 /// </summary>
 public sealed class BoxPlacements
 {
@@ -35,10 +37,13 @@ public sealed class BoxPlacements
 
   private readonly GroupLayout groupLayout = new GroupLayout();
   private readonly NestedBoxLayout nestedLayout;
+  private readonly RegionSpots regions;
   private Dictionary<string, Rect> spots = new Dictionary<string, Rect>();
   private Dictionary<string, Rect> allSpots = new Dictionary<string, Rect>();
   private Dictionary<string, Rect> goneSpots = new Dictionary<string, Rect>();
   private Dictionary<string, Rect> freeSpots = new Dictionary<string, Rect>();
+  private readonly Dictionary<string, DraggedRegion> draggedRegions = new Dictionary<string, DraggedRegion>();
+  private Vector draggedDistance;
   private IReadOnlyList<MapBoxViewModel> lastBoxes = Array.Empty<MapBoxViewModel>();
   private Point? rightClickSpot;
   private LayoutOrientation orientation = LayoutOrientation.TopToBottom;
@@ -48,10 +53,11 @@ public sealed class BoxPlacements
   /// Creates placements whose closed boxes are the size <paramref name="closedSizeOf"/> gives, or
   /// the usual size when it's null.
   /// </summary>
-  /// <param name="closedSizeOf">How big a box is when closed: big enough for its text.</param>
+  /// <param name="closedSizeOf">How big a box is when closed: big enough for its text. For a region, how big its name is.</param>
   public BoxPlacements(Func<MapBoxViewModel, Size>? closedSizeOf = null)
   {
     nestedLayout = new NestedBoxLayout(closedSizeOf);
+    regions = new RegionSpots(closedSizeOf ?? (region => BoxSize), nestedLayout);
   }
 
   /// <summary>
@@ -80,6 +86,11 @@ public sealed class BoxPlacements
   public IReadOnlyDictionary<string, Rect> All => allSpots;
 
   /// <summary>
+  /// The level's regions: their outlines and where their names are.
+  /// </summary>
+  public RegionSpots Regions => regions;
+
+  /// <summary>
   /// Catches up with the box list: boxes already placed keep their spot (a box whose key just
   /// changed keeps its previous key's spot), boxes that are gone leave the map but their spots are
   /// kept for if they come back, and new boxes are placed.
@@ -100,18 +111,29 @@ public sealed class BoxPlacements
   public void Sync(IReadOnlyList<MapBoxViewModel> boxes, IReadOnlySet<string> foldedKeys)
   {
     isFlow = false;
+    IReadOnlyDictionary<string, Point> centers = RegionCenters();
     nestedLayout.UseFolds(foldedKeys);
+    regions.Measure(boxes);
     freeSpots = new Dictionary<string, Rect>();
+    draggedRegions.Clear();
 
     Dictionary<string, Rect> keptSpots = new Dictionary<string, Rect>();
     List<MapBoxViewModel> unplacedBoxes = new List<MapBoxViewModel>();
-    foreach (MapBoxViewModel box in boxes)
+    foreach (MapBoxViewModel box in boxes.Where(candidate => !regions.Holds(candidate.Key)))
     {
-      Size size = nestedLayout.SizeOf(box);
+      Size size = SizeOf(box);
+      if (regions.SavedTopLeftOf(box) is Point savedTopLeft)
+      {
+        keptSpots.Add(box.Key, new Rect(savedTopLeft, size));
+        ForgetRightClickSpotOf(box);
+        continue;
+      }
+
       Rect? knownSpot = KnownSpotOf(box);
       if (knownSpot is not null)
       {
-        keptSpots.Add(box.Key, new Rect(knownSpot.Value.TopLeft, size));
+        Point topLeft = centers.TryGetValue(box.Key, out Point center) ? regions.TopLeftAround(box.Key, center) : knownSpot.Value.TopLeft;
+        keptSpots.Add(box.Key, new Rect(topLeft, size));
         continue;
       }
 
@@ -142,6 +164,8 @@ public sealed class BoxPlacements
   {
     isFlow = true;
     nestedLayout.Reset();
+    regions.Measure(Array.Empty<MapBoxViewModel>());
+    regions.StartPlacing();
 
     List<MapBoxViewModel> nodes = boxes.Where(box => box.FlowPath is not null).ToList();
     Dictionary<string, Rect> keptSpots = new Dictionary<string, Rect>();
@@ -189,7 +213,8 @@ public sealed class BoxPlacements
   /// <summary>
   /// Moves a box so its top-left corner is at <paramref name="topLeft"/>. A box inside an expanded
   /// box stays within that box's content area, and the box grows to fit it. A level of a folded box
-  /// moves the whole folded box by the same distance.
+  /// moves the whole folded box by the same distance. A box a region holds stays where the region
+  /// puts it.
   /// </summary>
   public void Move(string key, Point topLeft)
   {
@@ -211,6 +236,11 @@ public sealed class BoxPlacements
     {
       ResizeTopBoxes();
       PlaceInsideBoxes();
+      return;
+    }
+
+    if (regions.Holds(key))
+    {
       return;
     }
 
@@ -257,17 +287,56 @@ public sealed class BoxPlacements
   }
 
   /// <summary>
-  /// Puts boxes dragged with <see cref="DragFree"/> back where they belong, for a drag that changed
-  /// nothing.
+  /// Drags regions out of what holds them, with everything in them, this far from where they were when
+  /// the drag started. That lasts until the next <see cref="Sync"/> or <see cref="ForgetFreeSpots"/>.
   /// </summary>
-  public void ForgetFreeSpots()
+  /// <param name="keys">The keys of the regions dragged.</param>
+  /// <param name="distance">How far they've been dragged in all, in map units.</param>
+  public void DragRegions(IReadOnlyCollection<string> keys, Vector distance)
   {
-    freeSpots = new Dictionary<string, Rect>();
+    regions.Settle();
+    foreach (string key in keys.Where(key => !draggedRegions.ContainsKey(key)))
+    {
+      draggedRegions[key] = regions.PickUp(key, allSpots);
+    }
+
+    draggedDistance = distance;
     PlaceInsideBoxes();
   }
 
   /// <summary>
-  /// The key of the innermost box under a map point, or null if there's none.
+  /// Arranges regions another way on screen, for a drag that sizes, turns or reorders them. A region
+  /// that isn't in another keeps its center. That lasts until the next <see cref="Sync"/>.
+  /// </summary>
+  /// <param name="trial">How to arrange them; null to go back to how they're saved.</param>
+  public void TryRegions(RegionTrial? trial)
+  {
+    IReadOnlyDictionary<string, Point> centers = RegionCenters();
+    regions.Try(trial);
+    ResizeRegions(centers);
+    PlaceInsideBoxes();
+  }
+
+  /// <summary>
+  /// Puts boxes dragged with <see cref="DragFree"/> or <see cref="DragRegions"/> back where they belong,
+  /// and regions back to how they're saved, for a drag that changed nothing.
+  /// </summary>
+  public void ForgetFreeSpots()
+  {
+    freeSpots = new Dictionary<string, Rect>();
+    draggedRegions.Clear();
+    if (regions.IsTrying)
+    {
+      TryRegions(null);
+    }
+
+    regions.Unsettle();
+    PlaceInsideBoxes();
+  }
+
+  /// <summary>
+  /// The key of the innermost box under a map point, or null if there's none. A region is only
+  /// under the points in its outline, so not in its middle.
   /// </summary>
   /// <param name="mapPoint">The point.</param>
   /// <param name="except">A box to look past, such as one being dragged; null for none.</param>
@@ -277,8 +346,10 @@ public sealed class BoxPlacements
     double innermostArea = double.MaxValue;
     foreach (KeyValuePair<string, Rect> spot in allSpots.Where(spot => spot.Key != except))
     {
-      double area = spot.Value.Width * spot.Value.Height;
-      if (spot.Value.Contains(mapPoint) && area < innermostArea)
+      bool isRegion = regions.Outlines.TryGetValue(spot.Key, out RegionOutline? outline);
+      double area = isRegion ? outline!.Area : spot.Value.Width * spot.Value.Height;
+      bool isUnderPoint = spot.Value.Contains(mapPoint) && (!isRegion || outline!.Contains(mapPoint));
+      if (isUnderPoint && area < innermostArea)
       {
         innermost = spot.Key;
         innermostArea = area;
@@ -286,6 +357,19 @@ public sealed class BoxPlacements
     }
 
     return innermost;
+  }
+
+  /// <summary>
+  /// What a line to or from a box meets: its bounds, or a region's outline.
+  /// </summary>
+  public LinkSpot LinkSpotOf(string key)
+  {
+    if (regions.Outlines.TryGetValue(key, out RegionOutline? outline))
+    {
+      return LinkSpot.ForRegion(outline, regions.Names[key]);
+    }
+
+    return LinkSpot.ForBox(allSpots[key]);
   }
 
   /// <summary>
@@ -353,6 +437,7 @@ public sealed class BoxPlacements
     allSpots = new Dictionary<string, Rect>();
     goneSpots = new Dictionary<string, Rect>();
     freeSpots = new Dictionary<string, Rect>();
+    draggedRegions.Clear();
     rightClickSpot = null;
     nestedLayout.ForgetChildSpots();
   }
@@ -368,6 +453,21 @@ public sealed class BoxPlacements
     }
 
     return chain.Top;
+  }
+
+  // A region that isn't in another takes the room its outline needs; any other box, its own size.
+  private Size SizeOf(MapBoxViewModel box)
+  {
+    return box.IsRegion ? regions.SizeOf(box.Key) : nestedLayout.SizeOf(box);
+  }
+
+  // A region just added by hand was saved where it was right-clicked, so no other box goes there.
+  private void ForgetRightClickSpotOf(MapBoxViewModel box)
+  {
+    if (!spots.ContainsKey(box.Key))
+    {
+      rightClickSpot = null;
+    }
   }
 
   private Rect? KnownSpotOf(MapBoxViewModel box)
@@ -417,7 +517,7 @@ public sealed class BoxPlacements
     List<LayoutGroup> groups = new List<LayoutGroup>();
     foreach (IGrouping<GroupKey, MapBoxViewModel> group in grouped)
     {
-      List<LayoutBox> boxes = group.Select(box => new LayoutBox(box.Key, nestedLayout.SizeOf(box))).ToList();
+      List<LayoutBox> boxes = group.Select(box => new LayoutBox(box.Key, SizeOf(box))).ToList();
       bool isRightAfterTheScope = groups.Count == 1 && grouped[0].Key.Distance == ScopeDistance.InScope;
       double gap = GroupGap;
       if (isRightAfterTheScope)
@@ -450,11 +550,31 @@ public sealed class BoxPlacements
   // A moved child can make its expanded box, and the boxes holding it, bigger.
   private void ResizeTopBoxes()
   {
+    IReadOnlyDictionary<string, Point> centers = RegionCenters();
     nestedLayout.Reset();
-    foreach (MapBoxViewModel box in lastBoxes.Where(candidate => spots.ContainsKey(candidate.Key)))
+    regions.Measure(lastBoxes);
+    ResizeRegions(centers);
+    foreach (MapBoxViewModel box in lastBoxes.Where(candidate => !candidate.IsRegion && spots.ContainsKey(candidate.Key)))
     {
-      Size size = nestedLayout.SizeOf(box);
+      Size size = SizeOf(box);
       spots[box.Key] = new Rect(spots[box.Key].TopLeft, size);
+    }
+  }
+
+  // Where the center of each region that isn't in another is drawn, by box key.
+  private IReadOnlyDictionary<string, Point> RegionCenters()
+  {
+    return regions.Outlines
+      .Where(region => spots.ContainsKey(region.Key))
+      .ToDictionary(region => region.Key, region => region.Value.Pose.Center);
+  }
+
+  // A region that gets another size grows or shrinks around its center.
+  private void ResizeRegions(IReadOnlyDictionary<string, Point> centers)
+  {
+    foreach ((string key, Point center) in centers)
+    {
+      spots[key] = new Rect(regions.TopLeftAround(key, center), regions.SizeOf(key));
     }
   }
 
@@ -469,14 +589,28 @@ public sealed class BoxPlacements
     }
 
     Dictionary<string, Rect> placed = new Dictionary<string, Rect>(spots);
+    regions.StartPlacing();
     foreach (MapBoxViewModel box in lastBoxes.Where(candidate => spots.ContainsKey(candidate.Key)))
     {
-      nestedLayout.AddSpots(placed, box, spots[box.Key].TopLeft);
+      Point topLeft = spots[box.Key].TopLeft;
+      if (box.IsRegion)
+      {
+        regions.AddSpots(placed, box.Key, topLeft);
+      }
+      else
+      {
+        nestedLayout.AddSpots(placed, box, topLeft);
+      }
     }
 
     foreach (KeyValuePair<string, Rect> freeSpot in freeSpots)
     {
       placed[freeSpot.Key] = freeSpot.Value;
+    }
+
+    foreach (DraggedRegion dragged in draggedRegions.Values)
+    {
+      regions.Carry(placed, dragged, draggedDistance);
     }
 
     allSpots = placed;

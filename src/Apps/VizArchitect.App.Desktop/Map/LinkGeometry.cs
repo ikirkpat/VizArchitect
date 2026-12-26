@@ -36,16 +36,22 @@ public static class LinkGeometry
   /// <summary>
   /// The line from one box to another: from the edge of <paramref name="from"/> facing
   /// <paramref name="to"/>, to the edge of <paramref name="to"/>, moved sideways by
-  /// <paramref name="sideOffset"/>.
+  /// <paramref name="sideOffset"/>. A line at a region meets its outline; one between two layers
+  /// around the same center runs between their names.
   /// </summary>
-  public static LineEnds LineEnds(Rect from, Rect to, double sideOffset)
+  public static LineEnds LineEnds(LinkSpot from, LinkSpot to, double sideOffset)
   {
+    if (from.SharesCenterWith(to))
+    {
+      return LineEnds(from.NameOnly(), to.NameOnly(), sideOffset);
+    }
+
     Vector sideways = UnitNormal(from.Center, to.Center) * sideOffset;
     Point fromCenter = from.Center + sideways;
     Point toCenter = to.Center + sideways;
 
-    Point start = EdgeTowards(from, fromCenter, toCenter);
-    Point end = EdgeTowards(to, toCenter, fromCenter);
+    Point start = from.EdgeTowards(sideways, toCenter);
+    Point end = to.EdgeTowards(sideways, fromCenter);
     return new LineEnds(start, end);
   }
 
@@ -56,7 +62,7 @@ public static class LinkGeometry
   /// first. Its sideways move and its label's place are both measured the pair's way, so lines
   /// running opposite ways are drawn apart, not on top of each other.
   /// </summary>
-  public static SideBySideLine SideBySide(Rect from, Rect to, int index, int count, bool runsBack)
+  public static SideBySideLine SideBySide(LinkSpot from, LinkSpot to, int index, int count, bool runsBack)
   {
     double sideOffset = SideOffset(index, count);
     int labelIndex = index;
@@ -74,9 +80,9 @@ public static class LinkGeometry
   /// <summary>
   /// The line from a box to a point, such as the pointer while linking.
   /// </summary>
-  public static LineEnds LineEnds(Rect from, Point to)
+  public static LineEnds LineEnds(LinkSpot from, Point to)
   {
-    Point start = EdgeTowards(from, from.Center, to);
+    Point start = from.EdgeTowards(default, to);
     return new LineEnds(start, to);
   }
 
@@ -201,32 +207,6 @@ public static class LinkGeometry
     double stripRight = iconSpots.Max(spot => spot.Right);
     Rect strip = new Rect(box.Right, box.Top, stripRight - box.Right, IconSize);
     return strip.Contains(point);
-  }
-
-  // Where the ray from the box's center towards a point leaves the box.
-  private static Point EdgeTowards(Rect box, Point center, Point towards)
-  {
-    Vector direction = towards - center;
-    if (direction.X == 0 && direction.Y == 0)
-    {
-      return center;
-    }
-
-    double scaleX = ScaleToReach(box.Width / 2, direction.X);
-    double scaleY = ScaleToReach(box.Height / 2, direction.Y);
-    double scale = Math.Min(Math.Min(scaleX, scaleY), 1);
-    return center + (direction * scale);
-  }
-
-  // How much of a step is needed to move half a box's size; a step of zero never gets there.
-  private static double ScaleToReach(double halfSize, double step)
-  {
-    if (step == 0)
-    {
-      return double.PositiveInfinity;
-    }
-
-    return halfSize / Math.Abs(step);
   }
 
   private static Vector UnitDirection(Point from, Point to)

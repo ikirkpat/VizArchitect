@@ -64,9 +64,22 @@ public sealed class PlannedSystem
   public IReadOnlyList<PlanFlag> Flags { get; }
 
   /// <summary>
-  /// The places in the shown system of every item the plan changes, or whose change is flagged.
+  /// The places in the shown system of every item the plan changes, or whose change is flagged. A new
+  /// place among sub-regions isn't a change, so an item with only that isn't among them.
   /// </summary>
-  public IEnumerable<PlanItemRef> ChangedPlaces => entriesByShownPlace.Keys.Concat(problemsByShownPlace.Value.Keys).Distinct();
+  public IEnumerable<PlanItemRef> ChangedPlaces
+  {
+    get
+    {
+      IEnumerable<PlanItemRef> changed = entriesByShownPlace.Where(pair => pair.Value.IsChange).Select(pair => pair.Key);
+      return changed.Concat(problemsByShownPlace.Value.Keys).Distinct();
+    }
+  }
+
+  /// <summary>
+  /// The actual state the plan is laid over.
+  /// </summary>
+  internal SoftwareSystem Actual => actual;
 
   /// <summary>
   /// Each applied entry, by its item's place in the shown system.
@@ -122,7 +135,8 @@ public sealed class PlannedSystem
 
   /// <summary>
   /// The entries, applied or flagged, for the item at a place in the shown system and for
-  /// everything inside it; every entry for the system itself.
+  /// everything inside it; every entry for the system itself. For a region, the nodes the plan takes out of
+  /// it count too.
   /// </summary>
   /// <param name="shownPlace">The item, at its place in the shown system.</param>
   public IReadOnlyList<PlanEntry> EntriesInside(PlanItemRef shownPlace)
@@ -131,10 +145,25 @@ public sealed class PlannedSystem
     IEnumerable<(PlanItemRef Place, PlanEntry Entry)> flagged = Flags.Select(flag => (FlaggedPlaceOf(flag.Entry), flag.Entry));
     return applied
       .Concat(flagged)
-      .Where(pair => shownPlace.Kind == ItemKind.System || pair.Place == shownPlace || pair.Place.IsInside(shownPlace, Shown))
+      .Where(pair => shownPlace.Kind == ItemKind.System || pair.Place == shownPlace || pair.Place.IsInside(shownPlace, Shown) || RegionLeftBy(pair.Place) == shownPlace)
       .Select(pair => pair.Entry)
       .Distinct()
       .ToList();
+  }
+
+  /// <summary>
+  /// The region the plan takes a node out of, at its place in the shown system; null when the node was in
+  /// none, stays in it, or the place isn't a node's place in a region.
+  /// </summary>
+  public PlanItemRef? RegionLeftBy(PlanItemRef shownPlace)
+  {
+    if (shownPlace.Node is null || actual.RegionOf(ActualPlaceOf(shownPlace).Node!) is not Region region)
+    {
+      return null;
+    }
+
+    PlanItemRef left = ShownPlaceOf(PlanItemRef.ForRegion(region.Id));
+    return Shown.RegionOf(shownPlace.Node)?.Id == left.Id ? null : left;
   }
 
   /// <summary>
@@ -169,7 +198,7 @@ public sealed class PlannedSystem
     PlanEntry? entry = EntryAt(shownPlace);
     if (entry?.Change == PlanEntryChange.Changed)
     {
-      statuses.AddRange(entry.Fields.Keys.Select(StatusOfField));
+      statuses.AddRange(entry.Fields.Keys.Where(PlanFields.IsChange).Select(StatusOfField));
     }
 
     bool isHoldingOrMarked = placesHoldingChanges.Value.Contains(shownPlace) || followers.Value.IsMarked(shownPlace);
@@ -276,6 +305,7 @@ public sealed class PlannedSystem
       PlanFields.Id or PlanFields.Name => PlanStatus.Renamed,
       PlanFields.ComponentId or PlanFields.Parent or PlanFields.Branch or PlanFields.After => PlanStatus.Moved,
       PlanFields.OwnerComponentId or PlanFields.OwnerBuildUnitId or PlanFields.OwnerPackage => PlanStatus.Moved,
+      PlanFields.RegionId => PlanStatus.Moved,
       _ => PlanStatus.Modified,
     };
   }
@@ -285,9 +315,16 @@ public sealed class PlannedSystem
   private HashSet<PlanItemRef> FindPlacesHoldingChanges()
   {
     HashSet<PlanItemRef> holding = new HashSet<PlanItemRef>();
-    foreach ((PlanItemRef changedPlace, PlanEntry entry) in entriesByShownPlace)
+    foreach ((PlanItemRef changedPlace, PlanEntry entry) in entriesByShownPlace.Where(pair => pair.Value.IsChange))
     {
       AddWithParents(holding, changedPlace.ParentOf(Shown));
+
+      // A region is changed by what leaves it, and by going in or out of a middle.
+      AddWithParents(holding, RegionLeftBy(changedPlace));
+      foreach (ItemId middleId in PlanEditor.MiddlesChangedBy(entry, this))
+      {
+        AddWithParents(holding, ShownPlaceOf(PlanItemRef.ForRegion(middleId)));
+      }
 
       // A code item moved to another owner changes the one it left, too.
       if (changedPlace.IsCodeNode)

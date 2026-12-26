@@ -12,13 +12,13 @@ namespace VizArchitect.Core.ApiAdapters;
 public static class RegionMapper
 {
   /// <summary>
-  /// Every region of the system, as DTOs.
+  /// Every region of the system, as DTOs, each with its status under the open plan.
   /// </summary>
-  public static IReadOnlyList<RegionDto> ToDtos(SoftwareSystem system)
+  public static IReadOnlyList<RegionDto> ToDtos(SoftwareSystem system, PlannedSystem? planned)
   {
     RegionNesting nesting = new RegionNesting(system.Regions);
 
-    return system.Regions.Select(region => ToDto(region, nesting, system)).ToList();
+    return system.Regions.Select(region => ToDto(region, nesting, system, planned)).ToList();
   }
 
   /// <summary>
@@ -36,8 +36,9 @@ public static class RegionMapper
     };
   }
 
-  private static RegionDto ToDto(Region region, RegionNesting nesting, SoftwareSystem system)
+  private static RegionDto ToDto(Region region, RegionNesting nesting, SoftwareSystem system, PlannedSystem? planned)
   {
+    PlanStatusDto? status = PlanMapper.StatusOf(planned, Planning.PlanItemRef.ForRegion(region.Id));
     return new RegionDto(
       region.Id,
       region.Name,
@@ -50,12 +51,40 @@ public static class RegionMapper
       nesting.OuterOf(region.Id),
       region.MiddleRegionId,
       region.Nodes.Select(node => ToDto(node, region, system)).ToList(),
-      region.Arrangements.Select(ToDto).ToList());
+      ArrangementsToShow(region).Select(arrangement => LevelOf(arrangement, region, system)).ToList(),
+      status);
   }
 
-  private static RegionPlacementOnLevelDto ToDto(RegionArrangement arrangement)
+  // A sub-region has a place in the order on the level it was added on, even with nothing arranged there.
+  private static IEnumerable<RegionArrangement> ArrangementsToShow(Region region)
   {
-    RegionArrangementDto dto = new RegionArrangementDto(
+    bool isHomeLeftOut = region.IsSubRegion && region.Arrangements.All(arrangement => arrangement.Level != region.Home);
+    return isHomeLeftOut ? region.Arrangements.Append(new RegionArrangement(region.Home)) : region.Arrangements;
+  }
+
+  private static RegionPlacementOnLevelDto LevelOf(RegionArrangement arrangement, Region region, SoftwareSystem system)
+  {
+    return new RegionPlacementOnLevelDto(SystemMapper.ToScope(arrangement.Level), ToDto(arrangement), OrderOf(region, arrangement.Level, system));
+  }
+
+  // A sub-region's place among its parent's on a level, from 1; null for any other region.
+  private static int? OrderOf(Region region, MapLevelKey level, SoftwareSystem system)
+  {
+    if (!region.IsSubRegion)
+    {
+      return null;
+    }
+
+    IReadOnlyList<Region> ordered = new RegionDivision(system.Regions, region.ParentId!).OrderOn(level);
+    return ordered.TakeWhile(candidate => candidate.Id != region.Id).Count() + 1;
+  }
+
+  /// <summary>
+  /// How a region is arranged on a level, as a DTO.
+  /// </summary>
+  public static RegionArrangementDto ToDto(RegionArrangement arrangement)
+  {
+    return new RegionArrangementDto(
       arrangement.Center?.X,
       arrangement.Center?.Y,
       arrangement.Rotation,
@@ -64,12 +93,13 @@ public static class RegionMapper
       arrangement.MiddleSize?.Width,
       arrangement.MiddleSize?.Height,
       arrangement.Share);
-
-    return new RegionPlacementOnLevelDto(SystemMapper.ToScope(arrangement.Level), dto, null);
   }
 
-  // A code item or package that isn't on this machine is named by its key or name.
-  private static PlacementDto ToDto(PlacedNode node, Region region, SoftwareSystem system)
+  /// <summary>
+  /// A node in a region, as a DTO. A code item or package that isn't on this machine is named by its
+  /// key or name.
+  /// </summary>
+  public static PlacementDto ToDto(PlacedNode node, Region region, SoftwareSystem system)
   {
     if (node.PackageName is string packageName)
     {

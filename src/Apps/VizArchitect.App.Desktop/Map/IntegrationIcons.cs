@@ -42,6 +42,12 @@ public static class IntegrationIcons
       case IntegrationIcon.Implements:
         DrawImplements(context, pen, inside);
         return;
+      case IntegrationIcon.DependsOn:
+        DrawDependsOn(context, pen, inside);
+        return;
+      case IntegrationIcon.ResultsInCalls:
+        DrawResultsInCalls(context, pen, inside);
+        return;
     }
   }
 
@@ -90,6 +96,30 @@ public static class IntegrationIcons
     context.DrawLine(pen, right, tip);
     context.DrawLine(pen, new Point(box.Center.X, baseY), new Point(box.Center.X, baseY + dash));
     context.DrawLine(pen, new Point(box.Center.X, box.Bottom - dash), new Point(box.Center.X, box.Bottom));
+  }
+
+  // A dependency: an arrow into the bar it leans on.
+  private static void DrawDependsOn(DrawingContext context, Pen pen, Rect box)
+  {
+    double headSize = box.Width / 3;
+    Point tip = new Point(box.Right - pen.Thickness, box.Center.Y);
+
+    context.DrawLine(pen, new Point(box.Left, box.Center.Y), tip);
+    context.DrawLine(pen, tip, new Point(tip.X - headSize, box.Center.Y - headSize));
+    context.DrawLine(pen, tip, new Point(tip.X - headSize, box.Center.Y + headSize));
+    context.DrawLine(pen, box.TopRight, box.BottomRight);
+  }
+
+  // Resulting calls: two arrowheads, one after the other, as a call passed along.
+  private static void DrawResultsInCalls(DrawingContext context, Pen pen, Rect box)
+  {
+    double headWidth = box.Width / 2;
+    foreach (double left in new[] { box.Left, box.Center.X })
+    {
+      Point tip = new Point(left + headWidth, box.Center.Y);
+      context.DrawLine(pen, new Point(left, box.Top), tip);
+      context.DrawLine(pen, tip, new Point(left, box.Bottom));
+    }
   }
 
   // A parcel: a box with a lid line and a strip of tape down its middle.

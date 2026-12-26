@@ -100,6 +100,27 @@ public class PlanColorTests
     dialog.Close();
   }
 
+  [AvaloniaFact]
+  public async Task AModifiedRegion_KeepsItsFillAndGetsADashedPlanBorder()
+  {
+    // Given
+    MainWindowViewModel viewModel = NewMainWindowViewModel();
+    MainWindow window = await OpenShop(viewModel);
+    MapCanvas canvas = CanvasOf(window);
+    FakeOpenSystem openSystem = (FakeOpenSystem)viewModel.Map!.OpenSystem;
+    CodeBoxDto domain = RegionBoxes.Circle("domain") with { PlanStatus = StatusOf(PlanStatus.Modified) };
+    openSystem.ScriptCodeMap(CodeScopeRef.ForSystem(), RegionBoxes.Map(domain));
+
+    // When
+    ShowLevel(window, () => viewModel.Map!.Level.Refresh());
+
+    // Then
+    string key = RegionBoxes.KeyOf("domain");
+    Assert.Equal(RegionTones.FillOf(RegionBoxes.Color), ((Avalonia.Media.ISolidColorBrush)canvas.ContentFillOf(key)).Color);
+    Assert.Same(PlanBrushes.ChangedBorder, canvas.BorderOf(key));
+    Assert.NotNull(canvas.BorderDashesOf(key));
+  }
+
   private static T Named<T>(Control container, string name)
     where T : Control
   {

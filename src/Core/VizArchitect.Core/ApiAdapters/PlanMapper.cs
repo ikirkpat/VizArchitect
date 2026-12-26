@@ -1,4 +1,5 @@
 using VizArchitect.Core.Api;
+using VizArchitect.Core.CodeMaps;
 using VizArchitect.Core.Planning;
 using VizArchitect.Core.Systems;
 using VizArchitect.Domain.Common;
@@ -101,8 +102,14 @@ public static class PlanMapper
       return Api.PlanItemRef.ForBox(item.Kind, box);
     }
 
+    if (item.Node is not null)
+    {
+      return Api.PlanItemRef.ForRegionPlacement(NodeBoxOf(item));
+    }
+
     return item.Kind switch
     {
+      ItemKind.Region => Api.PlanItemRef.ForRegion(item.Id!),
       ItemKind.System => Api.PlanItemRef.ForSystem(item.Id!),
       ItemKind.Component => Api.PlanItemRef.ForComponent(item.Id!),
       ItemKind.BuildUnit => Api.PlanItemRef.ForBuildUnit(item.ComponentId!, item.Id!),
@@ -127,6 +134,11 @@ public static class PlanMapper
       return Planning.PlanItemRef.ForFlowStep(SystemMapper.ToDomain(member.Owner), member.Key!, stepKey);
     }
 
+    if (item.Kind == ItemKind.RegionPlacement && item.Box is CodeBoxRef placed)
+    {
+      return PlacementOf(placed);
+    }
+
     if (item.Box is CodeBoxRef box)
     {
       return BoxItemOf(item.Kind, box);
@@ -139,6 +151,7 @@ public static class PlanMapper
       ItemKind.BuildUnit => Planning.PlanItemRef.ForBuildUnit(item.ComponentId!, item.Id!),
       ItemKind.PackageGroup => Planning.PlanItemRef.ForPackageGroup(item.Id!),
       ItemKind.PackageGroupMember => Planning.PlanItemRef.ForPackageMembership(item.PackageName!),
+      ItemKind.Region => Planning.PlanItemRef.ForRegion(item.Id!),
       _ => Planning.PlanItemRef.ForExternalSystem(item.Id!),
     };
   }
@@ -162,19 +175,33 @@ public static class PlanMapper
       jumpTo = Planning.PlanItemRef.ForEnd(node.Item.Link.Source);
     }
 
+    // A node in a region is found in it; one taken out, where it's drawn on its own.
+    CodeBoxRef? takenOutBox = null;
+    if (node.Item.Node is PlacedNode placed)
+    {
+      ItemId? regionId = shown.RegionOf(placed)?.Id;
+      jumpTo = regionId is null ? node.Item.PlacedItem : Planning.PlanItemRef.ForRegion(regionId);
+      takenOutBox = regionId is null ? NodeBoxOf(node.Item) : null;
+    }
+
     PlanStatusDto status = new PlanStatusDto(node.Status.Statuses, node.Status.Problem);
     List<PlanChangeDto> children = node.Children.Select(child => ToDto(child, shown)).ToList();
     Api.PlanItemRef? follows = node.Follows is null ? null : ToRef(node.Follows);
     Api.PlanItemRef item = ToRef(node.Item);
     CodeScopeRef? level = LevelOf(jumpTo, shown);
-    CodeBoxRef? box = BoxOf(jumpTo);
+    CodeBoxRef? box = takenOutBox ?? RegionBoxOf(jumpTo) ?? BoxOf(jumpTo);
     return new PlanChangeDto(item, node.Name, node.KindLabel, status, node.What, level, box, children, follows, node.IsOwnChange);
   }
 
-  // The level an item is drawn on: a build unit's component, a code item's parent, or none (the
-  // system's level) for the rest.
+  // The level an item is drawn on: a build unit's component, a code item's parent, one a region shows
+  // on, or none (the system's level) for the rest.
   private static CodeScopeRef? LevelOf(Planning.PlanItemRef item, SoftwareSystem shown)
   {
+    if (item.Kind == ItemKind.Region && !item.IsLink)
+    {
+      return shown.HasItem(item) ? SystemMapper.ToScope(RegionLevels.LevelShowing(item.Id!, shown)) : null;
+    }
+
     if (item.Kind == ItemKind.BuildUnit)
     {
       return CodeScopeRef.ForComponent(item.ComponentId!);
@@ -214,6 +241,27 @@ public static class PlanMapper
     }
 
     return Planning.PlanItemRef.ForComponent(box.Owner.ComponentId!);
+  }
+
+  private static CodeBoxRef? RegionBoxOf(Planning.PlanItemRef item)
+  {
+    return item.Kind == ItemKind.Region && !item.IsLink ? CodeBoxRef.ForOwner(CodeOwnerRef.ForRegion(item.Id!)) : null;
+  }
+
+  // The box of a node placed in a region. A package is named without its version, since every version is placed.
+  private static CodeBoxRef NodeBoxOf(Planning.PlanItemRef placement)
+  {
+    PlacedNode node = placement.Node!;
+    CodeOwnerRef owner = node.PackageName is string packageName ? CodeOwnerRef.ForPackage(packageName) : SystemMapper.ToRef(node.Owner!);
+    return node.Key is null ? CodeBoxRef.ForOwner(owner) : CodeBoxRef.ForNode(owner, node.Key);
+  }
+
+  private static Planning.PlanItemRef PlacementOf(CodeBoxRef box)
+  {
+    CodeOwner owner = SystemMapper.ToDomain(box.Owner);
+    Planning.PlanItemRef item = box.Key is null ? Planning.PlanItemRef.ForOwner(owner) : Planning.PlanItemRef.ForCode(ItemKind.Type, owner, box.Key);
+    PlacedNode node = item.ToNode() ?? throw new DomainRuleException(SoftwareSystem.OpenSystemInRegionReason);
+    return Planning.PlanItemRef.ForRegionPlacement(node);
   }
 
   // The code box of a code item or package; null for anything else.

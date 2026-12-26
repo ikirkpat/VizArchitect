@@ -14,6 +14,7 @@ public class MapLevelViewModelTests
   private static readonly ItemId PlanId = ItemId.Parse("add-payments");
   private static readonly ItemId OrdersId = ItemId.Parse("orders");
   private static readonly ItemId BillingId = ItemId.Parse("billing");
+  private static readonly ItemId UiId = ItemId.Parse("ui");
 
   [Fact]
   public void BoxMenu_ChangedBoxUnderAPlan_HasRevertChange()
@@ -219,7 +220,7 @@ public class MapLevelViewModelTests
     level.Selection.Replace(new[] { OrdersId.Value, BillingId.Value }, Array.Empty<MapLineViewModel>());
 
     // Then
-    Assert.Equal(level.SelectionMenuItems.Select(item => item.Header).Append(MapText.Comment), level.BoxMenuItems.Select(item => item.Header));
+    Assert.Equal(level.SelectionMenuItems.Select(item => item.Header).Concat(new[] { MapText.MoveToRegion, MapText.Comment }), level.BoxMenuItems.Select(item => item.Header));
     Assert.Contains(level.BoxMenuItems, item => item.Header == MapText.RemoveSelected);
     Assert.DoesNotContain(level.BoxMenuItems, item => item.Header == MapText.RevertChange);
   }
@@ -922,5 +923,101 @@ public class MapLevelViewModelTests
       new PlanChangeDto(PlanItemRef.ForComponent(OrdersId), "Orders", "«component»", renamed, null, null, null, Array.Empty<PlanChangeDto>()),
     };
     return openSystem;
+  }
+
+  [Fact]
+  public async Task LinkEndOf_ARegionBox_IsTheRegion()
+  {
+    // Given
+    SystemLevelViewModel level = LevelWithTwoRegions(out FakeOpenSystem openSystem);
+    MapBoxViewModel ui = level.Boxes.Single(box => box.RegionId == UiId);
+    MapBoxViewModel orders = level.Boxes.Single(box => box.RegionId == OrdersId);
+    SourcePointDto dependent = level.SourcePointsOf(ui)[0];
+
+    // When
+    level.StartLinking(ui, dependent);
+    await level.FinishLinkingOn(orders);
+
+    // Then
+    Assert.Equal(openSystem.RegionSourcePoints, level.SourcePointsOf(ui));
+    IntegrationRef link = Assert.Single(openSystem.Current.Integrations).Link;
+    Assert.Equal(UiDependsOnOrders(), link);
+  }
+
+  [Fact]
+  public async Task Linking_FromARegion_GivesNoVerdictForAComponentWithTheSameId()
+  {
+    // Given
+    SystemLevelViewModel level = LevelWithTwoRegions(out FakeOpenSystem openSystem);
+    MapBoxViewModel ui = level.Boxes.Single(box => box.RegionId == UiId);
+    MapBoxViewModel ordersComponent = level.Boxes.Single(box => box.Key == OrdersId.Value);
+
+    // When
+    level.StartLinking(ui, level.SourcePointsOf(ui)[0]);
+    await level.FinishLinkingOn(ordersComponent);
+
+    // Then
+    Assert.Null(level.Linking!.VerdictFor(ordersComponent));
+    Assert.Empty(openSystem.Current.Integrations);
+  }
+
+  [Fact]
+  public async Task FinishLinkingInEmptySpace_FromARegion_CancelsAndAddsNothing()
+  {
+    // Given
+    SystemLevelViewModel level = LevelWithTwoRegions(out FakeOpenSystem openSystem);
+    MapBoxViewModel ui = level.Boxes.Single(box => box.RegionId == UiId);
+    level.StartLinking(ui, level.SourcePointsOf(ui)[0]);
+
+    // When
+    await level.FinishLinkingInEmptySpace();
+
+    // Then
+    Assert.Null(level.Linking);
+    Assert.Empty(openSystem.Current.Integrations);
+  }
+
+  [Fact]
+  public async Task ARegionConnection_IsRemovedByItsMenuAndByDelete()
+  {
+    // Given
+    SystemLevelViewModel level = LevelWithTwoRegions(out FakeOpenSystem openSystem);
+    openSystem.AddIntegration(UiDependsOnOrders());
+    MapLineViewModel line = Assert.Single(level.Lines);
+
+    // When
+    level.Selection.Replace(line);
+    IReadOnlyList<string> menu = level.LineMenuItems.Select(item => item.Header).ToList();
+    await level.RemoveSelectedCommand.ExecuteAsync(null);
+
+    // Then
+    Assert.Equal(new[] { MapText.RemoveIntegration }, menu);
+    Assert.Empty(openSystem.Current.Integrations);
+    Assert.Empty(level.Lines);
+  }
+
+  private static IntegrationRef UiDependsOnOrders()
+  {
+    return new IntegrationRef(
+      LinkEndRef.ForRegion(UiId),
+      ItemId.Parse("dependent-region"),
+      LinkEndRef.ForRegion(OrdersId),
+      ItemId.Parse("needed-region"),
+      ItemId.Parse("depends-on"));
+  }
+
+  // The system level with the Orders component beside two regions, one with the same ID.
+  private static SystemLevelViewModel LevelWithTwoRegions(out FakeOpenSystem openSystem)
+  {
+    FakeOpenSystem shop = FakeOpenSystem.NewSystem();
+    shop.AddComponent(OrdersId, "Orders", null);
+    foreach (ItemId regionId in new[] { UiId, OrdersId })
+    {
+      shop.AddRegion(regionId, regionId.Value, null, RegionShape.Circle, false, null, null, null, CodeScopeRef.ForSystem(), null);
+    }
+
+    shop.AnswerCodeMap(request => RegionBoxes.ConnectedMap(shop, RegionBoxes.Circle(UiId.Value), RegionBoxes.Circle(OrdersId.Value)));
+    openSystem = shop;
+    return new SystemLevelViewModel(shop, new ScriptedDialogService(), componentId => { }, new MapActivity(new InlineBackgroundRunner()));
   }
 }

@@ -5,8 +5,8 @@ namespace VizArchitect.App.Desktop.Map;
 
 /// <summary>
 /// The outline of a region on the map: one of the six shapes, solid or hollow, or a slice of one, cut
-/// from its center. A part of a solid rectangle is a smaller rectangle instead. A hollow region's middle isn't part of it. Angles within an outline are in degrees,
-/// clockwise from its own top, which turns with it.
+/// from its center. A part of a solid rectangle is a smaller rectangle instead. A hollow region's middle
+/// isn't part of it. Angles within an outline are in degrees, clockwise from its own top, which turns with it.
 /// </summary>
 public sealed class RegionOutline
 {
@@ -39,6 +39,8 @@ public sealed class RegionOutline
 
   private readonly ConvexPolygon outer;
   private readonly ConvexPolygon? middle;
+  private RegionOutline? inMiddle;
+  private double middleTurn;
 
   private RegionOutline(RegionShape shape, Size size, RegionPose pose, ConvexPolygon outer, ConvexPolygon? middle, double start, double sweep)
   {
@@ -68,6 +70,9 @@ public sealed class RegionOutline
 
   /// <summary>Whether it has a middle that isn't part of it.</summary>
   public bool IsHollow => middle is not null;
+
+  /// <summary>The outline of its middle, on the map; null when it's solid.</summary>
+  public RegionOutline? MiddleOutline => inMiddle?.At(new RegionPose(Pose.Center, Pose.Rotation + middleTurn));
 
   /// <summary>Whether it's a solid rectangle, whose parts are smaller rectangles instead of slices.</summary>
   public bool IsSolidRectangle => Shape == RegionShape.Rectangle && IsWhole && !IsHollow;
@@ -149,7 +154,7 @@ public sealed class RegionOutline
       .Select(corner => RegionGeometry.Turn(corner, new Point(0, 0), turned))
       .ToList();
 
-    return new RegionOutline(Shape, Size, Pose, outer, new ConvexPolygon(corners), Start, Sweep);
+    return new RegionOutline(Shape, Size, Pose, outer, new ConvexPolygon(corners), Start, Sweep) { inMiddle = inner, middleTurn = turned };
   }
 
   /// <summary>
@@ -161,7 +166,7 @@ public sealed class RegionOutline
     double start = AngleAfter(areaBefore);
     double end = AngleAfter(areaBefore + area);
 
-    return new RegionOutline(Shape, Size, Pose, outer, middle, start, end - start);
+    return new RegionOutline(Shape, Size, Pose, outer, middle, start, end - start) { inMiddle = inMiddle, middleTurn = middleTurn };
   }
 
   /// <summary>
@@ -189,7 +194,7 @@ public sealed class RegionOutline
   /// <summary>How far across (x) and down (y) it a map spot is, from 0 to 1.</summary>
   public Point PartsBefore(Point spot)
   {
-    Point local = ToLocal(spot);
+    Point local = SpotWithin(spot);
     double across = Math.Clamp((local.X / Size.Width) + 0.5, 0, 1);
     double down = Math.Clamp((local.Y / Size.Height) + 0.5, 0, 1);
 
@@ -199,7 +204,7 @@ public sealed class RegionOutline
   /// <summary>The same outline somewhere else.</summary>
   public RegionOutline At(RegionPose pose)
   {
-    return new RegionOutline(Shape, Size, pose, outer, middle, Start, Sweep);
+    return new RegionOutline(Shape, Size, pose, outer, middle, Start, Sweep) { inMiddle = inMiddle, middleTurn = middleTurn };
   }
 
   /// <summary>Whether a map spot is in it. Its middle isn't.</summary>
@@ -212,7 +217,32 @@ public sealed class RegionOutline
   }
 
   /// <summary>How far inside its nearest border a map spot is; less than 0 outside it.</summary>
-  public double DepthAt(Point spot) => DepthOf(ToLocal(spot));
+  public double DepthAt(Point spot) => DepthOf(SpotWithin(spot));
+
+  /// <summary>How far a map spot is from its outer edge, on either side of it; for a slice, that of the shape it's cut from.</summary>
+  public double DistanceToOuterEdge(Point spot)
+  {
+    Point local = SpotWithin(spot);
+    double depth = outer.DepthOf(local);
+
+    return depth >= 0 ? depth : outer.DistanceTo(local);
+  }
+
+  /// <summary>A map spot measured from its center, along its own turned directions.</summary>
+  public Point SpotWithin(Point spot)
+  {
+    Vector fromCenter = spot - Pose.Center;
+
+    return RegionGeometry.Turn(new Point(fromCenter.X, fromCenter.Y), new Point(0, 0), -Pose.Rotation);
+  }
+
+  /// <summary>Where a cut at an angle starts and ends on the map: its middle's edge, or its center when it's solid, and its outer edge.</summary>
+  public (Point Inner, Point Outer) CutAt(double angle)
+  {
+    Point inner = middle?.SpotAtDepth(angle, 0) ?? new Point(0, 0);
+
+    return (ToMap(inner), SpotAtDepth(angle, 0));
+  }
 
   /// <summary>Whether its band is at least this wide all the way around its middle. True when it's solid.</summary>
   public bool HasBandOf(double width)
@@ -237,10 +267,14 @@ public sealed class RegionOutline
   /// <summary>
   /// The spot on its edge where a line from inside it toward a map spot leaves it.
   /// </summary>
-  public Point EdgeToward(Point spot)
+  /// <param name="spot">The map spot.</param>
+  /// <param name="sideways">How far from its middle the line starts, on the map; none by default.</param>
+  public Point EdgeToward(Point spot, Vector sideways = default)
   {
-    Point from = IsWhole ? new Point(0, 0) : LocalNameSpot();
-    Point to = ToLocal(spot);
+    Point middleSpot = IsWhole ? new Point(0, 0) : LocalNameSpot();
+    Vector moved = (Vector)RegionGeometry.Turn((Point)sideways, new Point(0, 0), -Pose.Rotation);
+    Point from = middleSpot + moved;
+    Point to = SpotWithin(spot);
     double nearest = 0;
     foreach (IReadOnlyList<Point> loop in LocalEdges())
     {
@@ -271,7 +305,7 @@ public sealed class RegionOutline
   /// <summary>How much of its area lies between its start and the direction of a map spot, clockwise.</summary>
   public double AreaBefore(Point spot)
   {
-    double along = ConvexPolygon.AngleOf(ToLocal(spot)) - Start;
+    double along = ConvexPolygon.AngleOf(SpotWithin(spot)) - Start;
     if (along < 0)
     {
       along += FullTurn;
@@ -325,13 +359,6 @@ public sealed class RegionOutline
     bool isCrossed = alongWay is >= 0 and <= 1 && alongSide is >= 0 and <= 1;
 
     return isCrossed ? alongWay : null;
-  }
-
-  private Point ToLocal(Point spot)
-  {
-    Vector fromCenter = spot - Pose.Center;
-
-    return RegionGeometry.Turn(new Point(fromCenter.X, fromCenter.Y), new Point(0, 0), -Pose.Rotation);
   }
 
   private Point ToMap(Point local)

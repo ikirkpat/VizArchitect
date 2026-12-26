@@ -6,8 +6,8 @@ namespace VizArchitect.App.Desktop.ViewModels;
 /// <summary>
 /// Turns the plan's change tree into the lines a view mode shows. Structured keeps the tree as it
 /// is. Compact folds each entry into its only child, down a run, when the entry isn't changed
-/// itself and both can fold: build units, namespaces, folders, files, types, external packages and
-/// package groups (never the system, a component, a member, a flow step, an external system or a
+/// itself and both can fold: build units, namespaces, folders, files, types, external packages,
+/// package groups and regions (never the system, a component, a member, a flow step, an external system or a
 /// link). A folded line shows the last entry of its run, with the path of the ones above it.
 /// Minimal lists, in tree order, only the entries changed themselves, each as a line with no lines
 /// inside it and the path of the entries above it below the system.
@@ -24,6 +24,8 @@ public static class PlanChangeLayout
     ItemKind.ExternalPackage,
     ItemKind.PackageGroup,
     ItemKind.PackageGroupMember,
+    ItemKind.Region,
+    ItemKind.RegionPlacement,
   };
 
   /// <summary>

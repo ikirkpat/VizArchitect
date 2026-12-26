@@ -47,6 +47,24 @@ public class PlanChangeLayoutTests
   }
 
   [Fact]
+  public void Compact_FoldsRegionsIntoTheNodeInThem()
+  {
+    // Given
+    CodeBoxRef billing = CodeBoxRef.ForOwner(CodeOwnerRef.ForComponent(ItemId.Parse("billing")));
+    PlanChangeDto placement = ChangeTrees.Entry(PlanItemRef.ForRegionPlacement(billing), "Billing", "«component»", true);
+    PlanChangeDto inner = ChangeTrees.Entry(PlanItemRef.ForRegion(ItemId.Parse("inner")), "Inner", "«region»", false, placement);
+    PlanChangeDto outer = ChangeTrees.Entry(PlanItemRef.ForRegion(ItemId.Parse("outer")), "Outer", "«region»", false, inner);
+
+    // When
+    IReadOnlyList<PlanChangeLine> lines = PlanChangeLayout.Lay(new[] { outer }, ChangeListViewMode.Compact);
+
+    // Then
+    PlanChangeLine line = Assert.Single(lines);
+    Assert.Equal(placement, line.Change);
+    Assert.Equal("Outer/Inner/", line.Path);
+  }
+
+  [Fact]
   public void Compact_DoesNotFoldIntoOwnChange()
   {
     // Given

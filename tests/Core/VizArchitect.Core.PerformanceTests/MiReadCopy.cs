@@ -112,10 +112,17 @@ public sealed class MiReadCopy : IAsyncDisposable
   /// <summary>
   /// Copies the sample to a new temporary folder, opens it and opens an empty plan.
   /// </summary>
-  public static async Task<MiReadCopy> Open()
+  public static Task<MiReadCopy> Open() => Open(folderPath => { });
+
+  /// <summary>
+  /// Like <see cref="Open()"/>, but changes the copied files before opening them.
+  /// </summary>
+  /// <param name="changeFiles">Changes the files in the folder it's given.</param>
+  public static async Task<MiReadCopy> Open(Action<string> changeFiles)
   {
     string folderPath = Path.Combine(Path.GetTempPath(), FolderPrefix + Guid.NewGuid().ToString("N"));
     CopyFolder(Path.Combine(RepositoryRoot(), SampleFolder), folderPath);
+    changeFiles(folderPath);
 
     ServiceCollection services = new ServiceCollection();
     services.AddCSharpCodeAdapter();

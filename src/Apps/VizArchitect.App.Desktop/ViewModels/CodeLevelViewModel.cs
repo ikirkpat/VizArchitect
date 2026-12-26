@@ -65,7 +65,7 @@ public partial class CodeLevelViewModel : MapLevelViewModel
   /// <summary>
   /// What the level shows the inside of.
   /// </summary>
-  public CodeScopeRef Scope { get; }
+  public CodeScopeRef Scope { get; private protected set; }
 
   /// <inheritdoc />
   public override CodeScopeRef? FindScope => Scope;
@@ -132,7 +132,7 @@ public partial class CodeLevelViewModel : MapLevelViewModel
     {
       List<MapMenuItemViewModel> items = new List<MapMenuItemViewModel>
       {
-        new MapMenuItemViewModel(MapText.Open, OpenCodeBoxCommand),
+        OpenMenuItem(),
         OpenInNewTabMenuItem(),
         SplitToNewWindowMenuItem(),
         ExpandOrCollapseMenuItem(),
@@ -212,10 +212,10 @@ public partial class CodeLevelViewModel : MapLevelViewModel
   }
 
   /// <inheritdoc />
-  /// <remarks>Links between code are drawn by hand only in a plan: otherwise this says so instead.</remarks>
+  /// <remarks>Links between code are drawn by hand only in a plan: otherwise this says so instead. Regions can always be connected.</remarks>
   public override void StartLinking(MapBoxViewModel box, SourcePointDto sourcePoint)
   {
-    if (IsPlanOpen)
+    if (IsPlanOpen || box.IsRegion)
     {
       base.StartLinking(box, sourcePoint);
       return;
@@ -304,6 +304,11 @@ public partial class CodeLevelViewModel : MapLevelViewModel
   /// <inheritdoc />
   protected override Task GenerateBuildUnit(BuildUnitRef buildUnit) => generateCode(new[] { buildUnit });
 
+  /// <summary>
+  /// The code level's own Open, for its box menu.
+  /// </summary>
+  protected MapMenuItemViewModel OpenMenuItem() => new MapMenuItemViewModel(MapText.Open, OpenCodeBoxCommand);
+
   /// <inheritdoc />
   protected override CodeMapRequest MapRequest()
   {
@@ -318,7 +323,8 @@ public partial class CodeLevelViewModel : MapLevelViewModel
       options.ShowsExternalPackages,
       options.ShowsOtherBuildUnits,
       collapsedCopy,
-      Grouping: grouping);
+      Grouping: grouping,
+      ShowsRegions: options.ShowsRegions);
   }
 
   /// <inheritdoc />
@@ -361,7 +367,7 @@ public partial class CodeLevelViewModel : MapLevelViewModel
       return;
     }
 
-    if (opened.CanExpand)
+    if (HasLevel(opened))
     {
       CodeScopeRef scope = CodeScopeRef.ForBox(node);
       MapPlace place = MapPlace.ForCode(scope);
@@ -376,8 +382,13 @@ public partial class CodeLevelViewModel : MapLevelViewModel
   protected override bool CanOpenBox(MapBoxViewModel? box)
   {
     MapBoxViewModel? opened = box ?? Selection.SingleBox;
-    return opened?.CanExpand == true || opened?.HasFlow == true || opened?.Shape == BoxShape.Member;
+    return opened is not null && (HasLevel(opened) || opened.HasFlow || opened.Shape == BoxShape.Member);
   }
+
+  /// <summary>
+  /// Whether a box opens as a level showing what's inside it.
+  /// </summary>
+  protected virtual bool HasLevel(MapBoxViewModel box) => box.CanExpand;
 
   private void OpenFlow(CodeBoxRef member, OpenWay way)
   {

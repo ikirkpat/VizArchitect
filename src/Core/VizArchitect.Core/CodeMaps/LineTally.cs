@@ -18,14 +18,17 @@ internal sealed class LineTally
   private readonly List<LineKey> order = new List<LineKey>();
   private readonly List<SavedLine> savedLines = new List<SavedLine>();
   private readonly Func<Integration, PlanStatusSet>? statusOfLink;
+  private readonly List<CountedLink>? countedLinks;
 
   /// <summary>
   /// Creates an empty tally.
   /// </summary>
   /// <param name="statusOfLink">Each link's statuses under the open plan; null with no plan open.</param>
-  public LineTally(Func<Integration, PlanStatusSet>? statusOfLink)
+  /// <param name="keepsLinks">Whether it remembers each link it counts, for <see cref="CopyTo"/>.</param>
+  public LineTally(Func<Integration, PlanStatusSet>? statusOfLink, bool keepsLinks = false)
   {
     this.statusOfLink = statusOfLink;
+    countedLinks = keepsLinks ? new List<CountedLink>() : null;
   }
 
   /// <summary>
@@ -44,6 +47,7 @@ internal sealed class LineTally
     CodeMismatch? mismatch)
   {
     LineKey key = new LineKey(from, to, linePatternId, isRollUp);
+    countedLinks?.Add(new CountedLink(key, stepPatternId, link, mismatch));
     if (!lines.TryGetValue(key, out LineCounts? counts))
     {
       counts = new LineCounts();
@@ -61,6 +65,57 @@ internal sealed class LineTally
   {
     savedLines.Add(new SavedLine(from, to, link));
   }
+
+  /// <summary>
+  /// Counts every link again in another tally, with some of the boxes standing in for others. A link with an
+  /// end that moved to a region's box is rolled up into "depends on", and one with both ends in the same
+  /// box isn't counted. Links that aren't saved ones are only copied by a tally that keeps its links.
+  /// </summary>
+  /// <param name="other">The tally to count them in.</param>
+  /// <param name="endAt">The box a line to this box ends at: itself, or the region's box that hides it.</param>
+  public void CopyTo(LineTally other, Func<CodeBoxKey, CodeBoxKey> endAt)
+  {
+    foreach (CountedLink counted in countedLinks ?? Enumerable.Empty<CountedLink>())
+    {
+      LineKey line = counted.Line;
+      CodeBoxKey from = endAt(line.From);
+      CodeBoxKey to = endAt(line.To);
+      if (from == line.From && to == line.To)
+      {
+        other.Add(from, to, line.PatternId, line.IsRollUp, counted.StepPatternId, counted.Link, counted.Mismatch);
+        continue;
+      }
+
+      other.AddRolledUpToRegion(from, to, counted.Link);
+    }
+
+    foreach (SavedLine saved in savedLines)
+    {
+      CodeBoxKey from = endAt(saved.From);
+      CodeBoxKey to = endAt(saved.To);
+      if (from == saved.From && to == saved.To)
+      {
+        other.AddSaved(from, to, saved.Link);
+        continue;
+      }
+
+      other.AddRolledUpToRegion(from, to, saved.Link);
+    }
+  }
+
+  private void AddRolledUpToRegion(CodeBoxKey from, CodeBoxKey to, Integration link)
+  {
+    if (from == to)
+    {
+      return;
+    }
+
+    IntegrationPattern? pattern = IntegrationCatalog.BuiltIn.RollUpFor(link.PatternId, KindAt(from, link.Source), KindAt(to, link.Target));
+    ItemId step = pattern is null ? link.PatternId : IntegrationCatalog.BuiltIn.StepBelow(link.PatternId, pattern.Id);
+    Add(from, to, pattern?.Id, true, step, link, null);
+  }
+
+  private static ItemKind KindAt(CodeBoxKey box, LinkEnd end) => box.Owner.IsRegion ? ItemKind.Region : end.Kind;
 
   /// <summary>
   /// Every line, with its count and its count per pattern: the code lines in the order first seen,
@@ -146,6 +201,8 @@ internal sealed class LineTally
   }
 
   private static bool IsBuildUnitBox(CodeBoxKey box) => box.Key is null && box.Owner.IsBuildUnit;
+
+  private sealed record CountedLink(LineKey Line, ItemId StepPatternId, Integration Link, CodeMismatch? Mismatch);
 
   private sealed record SavedLine(CodeBoxKey From, CodeBoxKey To, Integration Link);
 

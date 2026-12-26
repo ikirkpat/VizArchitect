@@ -116,6 +116,7 @@ public sealed partial class SoftwareSystem
       throw new DomainRuleException(refusal);
     }
 
+    DropPlacementsBeforeMove(new[] { new RegionItem(owner, key) }, new RegionItem(toOwner, toParent));
     if (toOwner == owner)
     {
       MoveInsideOwner(owner, key, toParent);

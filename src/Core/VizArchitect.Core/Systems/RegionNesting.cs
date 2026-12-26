@@ -8,7 +8,7 @@ namespace VizArchitect.Core.Systems;
 public sealed class RegionNesting
 {
   private readonly Dictionary<ItemId, Region> regions;
-  private readonly Dictionary<ItemId, ItemId> outerIds = new Dictionary<ItemId, ItemId>();
+  private readonly RegionSurrounding surrounding;
 
   /// <summary>
   /// Reads how these regions are nested.
@@ -16,32 +16,17 @@ public sealed class RegionNesting
   public RegionNesting(IReadOnlyList<Region> regions)
   {
     this.regions = regions.ToDictionary(region => region.Id);
-    foreach (Region region in regions)
-    {
-      if (region.MiddleRegionId is not null)
-      {
-        outerIds.TryAdd(region.MiddleRegionId, region.Id);
-      }
-    }
+    surrounding = new RegionSurrounding(regions);
   }
 
   /// <summary>The region right around this one, surrounding it; null for none.</summary>
-  public ItemId? OuterOf(ItemId id) => outerIds.GetValueOrDefault(id);
+  public ItemId? OuterOf(ItemId id) => surrounding.OuterOf(id);
 
   /// <summary>
   /// The region this one is in: the one it's nested in, or for a surrounded region, the one the
   /// outermost region around it is nested in; null for none.
   /// </summary>
-  public ItemId? ParentOf(ItemId id)
-  {
-    ItemId outermost = id;
-    while (OuterOf(outermost) is ItemId outer)
-    {
-      outermost = outer;
-    }
-
-    return regions[outermost].ParentId;
-  }
+  public ItemId? ParentOf(ItemId id) => regions[surrounding.OutermostOf(id)].ParentId;
 
   /// <summary>
   /// Whether a region is anywhere inside another, nested or surrounded. A region is only inside itself
@@ -62,6 +47,39 @@ public sealed class RegionNesting
     }
 
     return false;
+  }
+
+  /// <summary>
+  /// Whether a region is nested in another, however deep. A region in a hollow region's middle is as
+  /// nested as the one around it: beside it, not in it.
+  /// </summary>
+  public bool IsNestedIn(ItemId id, ItemId otherId)
+  {
+    HashSet<ItemId> passed = new HashSet<ItemId>();
+    ItemId? parent = ParentOf(id);
+    while (parent is not null && passed.Add(parent))
+    {
+      if (parent == otherId)
+      {
+        return true;
+      }
+
+      parent = ParentOf(parent);
+    }
+
+    return false;
+  }
+
+  /// <summary>
+  /// The connections a move breaks: those between two of these regions, as they are after it, where
+  /// one is nested in the other.
+  /// </summary>
+  public IReadOnlyList<Integration> ConnectionsBrokenBy(IEnumerable<Integration> links)
+  {
+    return links
+      .Where(link => link.Source.Kind == ItemKind.Region)
+      .Where(link => IsNestedIn(link.Source.Id!, link.Target.Id!) || IsNestedIn(link.Target.Id!, link.Source.Id!))
+      .ToList();
   }
 
   // What a region is directly in: the one surrounding it, or else the one it's nested in.

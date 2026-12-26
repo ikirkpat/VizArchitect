@@ -101,6 +101,9 @@ public static class WindowText
   /// </summary>
   public const string ShowOtherBuildUnits = "Show _Other Build Units";
 
+  /// <summary>View menu: shows regions on every level, with the nodes placed in them.</summary>
+  public const string ArchitecturalShapeView = "_Architectural Shape View";
+
   /// <summary>View menu: a submenu of ways to look at only what the open plan changes. Shown only while a plan is open.</summary>
   public const string Diffs = "_Diffs";
 

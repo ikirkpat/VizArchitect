@@ -19,6 +19,7 @@ namespace VizArchitect.App.Desktop.Map;
 /// <param name="Regions">The free regions nested in it.</param>
 /// <param name="SubRegions">Its sub-regions, in order.</param>
 /// <param name="Middle">The region it surrounds.</param>
+/// <param name="IsClosed">Whether only its name is shown. Its saved size and share aren't used then.</param>
 public sealed record RegionToPlace(
   string Key,
   RegionShape Shape,
@@ -32,7 +33,8 @@ public sealed record RegionToPlace(
   IReadOnlyList<LayoutBox>? Boxes = null,
   IReadOnlyList<RegionToPlace>? Regions = null,
   IReadOnlyList<RegionToPlace>? SubRegions = null,
-  RegionToPlace? Middle = null)
+  RegionToPlace? Middle = null,
+  bool IsClosed = false)
 {
   /// <summary>The nodes placed in it; none when there aren't any.</summary>
   public IReadOnlyList<LayoutBox> BoxesInside => Boxes ?? Array.Empty<LayoutBox>();

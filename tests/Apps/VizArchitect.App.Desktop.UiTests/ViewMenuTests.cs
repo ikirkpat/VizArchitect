@@ -331,6 +331,34 @@ public class ViewMenuTests
   }
 
   [AvaloniaFact]
+  public void ArchitecturalShapeView_TurnedOff_PutsNodesBackInTheirParents()
+  {
+    // Given
+    MainWindow window = MapWindowDriver.ShowShopWithOrdersAndBilling(out MainWindowViewModel viewModel, out _, out _);
+    FakeOpenSystem openSystem = (FakeOpenSystem)viewModel.Map!.OpenSystem;
+    CodeBoxDto orders = RegionBoxes.Box(CodeOwnerRef.ForComponent(MapWindowDriver.OrdersId), "Orders");
+    openSystem.AnswerCodeMap(request => request.ShowsRegions ? RegionBoxes.Map(RegionBoxes.Circle("domain", orders)) : RegionBoxes.Map());
+    viewModel.Map.Level.Refresh();
+    Dispatcher.UIThread.RunJobs();
+    MenuItem shapeView = window.FindControl<MenuItem>(MainWindow.ArchitecturalShapeViewMenuItemName)!;
+    MapCanvas canvas = CanvasOf(window);
+    bool isCheckedAtFirst = shapeView.IsChecked;
+    bool isRegionDrawnAtFirst = canvas.LaidOutBoxes.ContainsKey(RegionBoxes.KeyOf("domain"));
+
+    // When
+    shapeView.Command!.Execute(null);
+    Dispatcher.UIThread.RunJobs();
+
+    // Then
+    Assert.Equal(WindowText.ArchitecturalShapeView, shapeView.Header);
+    Assert.True(isCheckedAtFirst);
+    Assert.True(isRegionDrawnAtFirst);
+    Assert.False(shapeView.IsChecked);
+    Assert.DoesNotContain(RegionBoxes.KeyOf("domain"), canvas.LaidOutBoxes.Keys);
+    Assert.Contains(MapWindowDriver.OrdersId.Value, canvas.LaidOutBoxes.Keys);
+  }
+
+  [AvaloniaFact]
   public void ShowOnlyDiffs_UnderAPlan_HidesUnchangedBoxesAndTurningItOffBringsThemBack()
   {
     // Given

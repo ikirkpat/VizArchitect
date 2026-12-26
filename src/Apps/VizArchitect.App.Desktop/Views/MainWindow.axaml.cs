@@ -113,6 +113,9 @@ public partial class MainWindow : Window
   /// <summary>The name of the View menu's Show Other Build Units item.</summary>
   public const string ShowOtherBuildUnitsMenuItemName = "ShowOtherBuildUnitsMenuItem";
 
+  /// <summary>The name of the View menu's Architectural Shape View item.</summary>
+  public const string ArchitecturalShapeViewMenuItemName = "ArchitecturalShapeViewMenuItem";
+
   /// <summary>The name of the View menu's Diffs submenu.</summary>
   public const string DiffsMenuItemName = "DiffsMenuItem";
 

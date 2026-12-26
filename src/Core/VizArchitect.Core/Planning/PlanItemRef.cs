@@ -5,7 +5,8 @@ namespace VizArchitect.Core.Planning;
 
 /// <summary>
 /// Names one item a plan changes: the system, a component, a build unit, an external system, an
-/// external package, a package group, a package's membership of a group, a code node, a step of a member's method flow, or a link. A plan entry names its item by where the merge finds
+/// external package, a package group, a package's membership of a group, a region, a node's place in a
+/// region, a code node, a step of a member's method flow, or a link. A plan entry names its item by where the merge finds
 /// it once the entries of the items holding it are applied: for a changed item, its parent as
 /// planned and its own ID or key as it is now; for an added item, its new place.
 /// </summary>
@@ -25,7 +26,8 @@ public sealed record PlanItemRef
     CodeKey? codeKey,
     Integration? link,
     string? stepKey = null,
-    string? packageName = null)
+    string? packageName = null,
+    PlacedNode? node = null)
   {
     Kind = kind;
     ComponentId = componentId;
@@ -35,6 +37,7 @@ public sealed record PlanItemRef
     Link = link;
     StepKey = stepKey;
     PackageName = packageName;
+    Node = node;
   }
 
   /// <summary>What kind of item it is. A link has its source's kind.</summary>
@@ -60,6 +63,9 @@ public sealed record PlanItemRef
 
   /// <summary>The package whose group membership it names, by name; null for any other kind.</summary>
   public string? PackageName { get; }
+
+  /// <summary>The node whose place in a region it names; null for any other kind.</summary>
+  public PlacedNode? Node { get; }
 
   /// <summary>Whether it names a link.</summary>
   public bool IsLink => Link is not null;
@@ -122,6 +128,11 @@ public sealed record PlanItemRef
       return ForPackageGroup(owner.PackageGroupId!);
     }
 
+    if (owner.IsRegion)
+    {
+      return ForRegion(owner.RegionId!);
+    }
+
     if (owner.IsExternalSystem)
     {
       return ForExternalSystem(owner.ExternalSystemId!);
@@ -139,6 +150,19 @@ public sealed record PlanItemRef
   /// The package group with this ID.
   /// </summary>
   public static PlanItemRef ForPackageGroup(ItemId id) => new PlanItemRef(ItemKind.PackageGroup, null, id, null, null, null);
+
+  /// <summary>
+  /// The region with this ID.
+  /// </summary>
+  public static PlanItemRef ForRegion(ItemId id) => new PlanItemRef(ItemKind.Region, null, id, null, null, null);
+
+  /// <summary>
+  /// Which region this node is in.
+  /// </summary>
+  public static PlanItemRef ForRegionPlacement(PlacedNode node)
+  {
+    return new PlanItemRef(ItemKind.RegionPlacement, null, null, null, null, null, node: node);
+  }
 
   /// <summary>
   /// Which group the package with this name is in.
@@ -199,6 +223,11 @@ public sealed record PlanItemRef
       return ForExternalSystem(end.Id!);
     }
 
+    if (end.Kind == ItemKind.Region)
+    {
+      return ForRegion(end.Id!);
+    }
+
     return ForSystem(end.Id!);
   }
 
@@ -247,7 +276,24 @@ public sealed record PlanItemRef
       return ForPackageGroup(group.Id);
     }
 
+    if (RegionAround(system) is ItemId regionId)
+    {
+      return ForRegion(regionId);
+    }
+
     return ForSystem(system.Id);
+  }
+
+  // The region a region is nested in, or a node is placed in; null for none, and for anything else.
+  private ItemId? RegionAround(SoftwareSystem system)
+  {
+    if (Node is not null)
+    {
+      return system.RegionOf(Node)?.Id;
+    }
+
+    bool isRegionHere = Kind == ItemKind.Region && system.Regions.Any(region => region.Id == Id);
+    return isRegionHere ? new RegionNesting(system.Regions).ParentOf(Id!) : null;
   }
 
   /// <summary>
@@ -274,10 +320,16 @@ public sealed record PlanItemRef
 
   /// <summary>
   /// The same item with each parent it names put through <paramref name="map"/>: a build unit's
-  /// component, a code item's build unit, and a link's two ends. Its own ID stays.
+  /// component, a code item's build unit, a link's two ends, and the node a placement is for. Its own
+  /// ID stays.
   /// </summary>
   public PlanItemRef WithParents(Func<PlanItemRef, PlanItemRef> map)
   {
+    if (Node is not null)
+    {
+      return ForRegionPlacement(PlanItemRenames.Node(Node, map));
+    }
+
     if (Link is not null)
     {
       LinkEnd source = map(ForEnd(Link.Source)).ToEnd();
@@ -317,7 +369,7 @@ public sealed record PlanItemRef
   /// The same item with another ID of its own: a component, build unit, external system or the
   /// system.
   /// </summary>
-  public PlanItemRef WithId(ItemId id) => new PlanItemRef(Kind, ComponentId, id, CodeOwner, CodeKey, Link, StepKey, PackageName);
+  public PlanItemRef WithId(ItemId id) => new PlanItemRef(Kind, ComponentId, id, CodeOwner, CodeKey, Link, StepKey, PackageName, Node);
 
   /// <summary>
   /// The same item under a new key written as text: a code item's key, a package's key, or the
@@ -356,11 +408,16 @@ public sealed record PlanItemRef
 
   /// <summary>
   /// Whether this item sits inside <paramref name="parent"/> at any depth, judged from the names
-  /// alone: a build unit in its component, a code item in its build unit or component, and a link
-  /// at or inside either end.
+  /// alone: a build unit in its component, a code item in its build unit or component, a link at or
+  /// inside either end, and a node's place in a region at or inside the node.
   /// </summary>
   public bool IsUnder(PlanItemRef parent)
   {
+    if (Node is not null)
+    {
+      return IsPlacementOf(parent) || PlacedItem.IsUnder(parent);
+    }
+
     if (Link is not null)
     {
       return IsAtOrUnder(ForEnd(Link.Source), parent) || IsAtOrUnder(ForEnd(Link.Target), parent);
@@ -386,7 +443,7 @@ public sealed record PlanItemRef
   }
 
   /// <summary>
-  /// The link end for this item: a system, build unit, external system, type or member.
+  /// The link end for this item: a system, build unit, external system, region, type or member.
   /// </summary>
   public LinkEnd ToEnd()
   {
@@ -399,7 +456,70 @@ public sealed record PlanItemRef
     {
       ItemKind.BuildUnit => LinkEnd.ForBuildUnit(ComponentId!, Id!),
       ItemKind.ExternalSystem => LinkEnd.ForExternalSystem(Id!),
+      ItemKind.Region => LinkEnd.ForRegion(Id!),
       _ => LinkEnd.ForSystem(Id!),
+    };
+  }
+
+  /// <summary>
+  /// The node placed in a region, as an item. A code item's kind isn't known, so it's given as a type.
+  /// </summary>
+  public PlanItemRef PlacedItem
+  {
+    get
+    {
+      if (Node!.PackageName is not null)
+      {
+        return ForPackage(Node.PackageName);
+      }
+
+      return Node.Key is null ? ForOwner(Node.Owner!) : ForCode(ItemKind.Type, Node.Owner!, Node.Key);
+    }
+  }
+
+  /// <summary>Whether this is the place in a region of that item.</summary>
+  public bool IsPlacementOf(PlanItemRef item) => Node is not null && Node == item.ToNode();
+
+  /// <summary>
+  /// The node this item is when it's placed in a region; null for an item that can't be.
+  /// </summary>
+  public PlacedNode? ToNode()
+  {
+    if (IsLink || IsFlowStep)
+    {
+      return null;
+    }
+
+    if (CodeKey is not null)
+    {
+      return PlacedNode.ForCode(CodeOwner!, CodeKey);
+    }
+
+    return Kind switch
+    {
+      ItemKind.Component => PlacedNode.ForComponent(Id!),
+      ItemKind.BuildUnit => PlacedNode.ForBuildUnit(ComponentId!, Id!),
+      ItemKind.ExternalSystem => PlacedNode.ForExternalSystem(Id!),
+      ItemKind.PackageGroup => PlacedNode.ForPackageGroup(Id!),
+      ItemKind.ExternalPackage => PlacedNode.ForPackage(ExternalPackage.NameInKey(CodeOwner!.PackageKey!)),
+      _ => null,
+    };
+  }
+
+  /// <summary>
+  /// The owner that names this item, as <see cref="ForOwner"/> reads it; null for an item with none.
+  /// </summary>
+  public CodeOwner? ToOwner()
+  {
+    return Kind switch
+    {
+      ItemKind.Component => Systems.CodeOwner.ForComponent(Id!),
+      ItemKind.BuildUnit => Systems.CodeOwner.ForBuildUnit(ComponentId!, Id!),
+      ItemKind.ExternalSystem => Systems.CodeOwner.ForExternalSystem(Id!),
+      ItemKind.PackageGroup => Systems.CodeOwner.ForPackageGroup(Id!),
+      ItemKind.Region => Systems.CodeOwner.ForRegion(Id!),
+      ItemKind.ExternalPackage => CodeOwner,
+      _ => null,
     };
   }
 

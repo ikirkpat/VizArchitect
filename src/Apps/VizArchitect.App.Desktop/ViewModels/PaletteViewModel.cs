@@ -53,9 +53,15 @@ public partial class PaletteViewModel : ObservableObject
       Items.Add(item);
     }
 
+    if (level.ScopeRef is not null)
+    {
+      Items.Add(new PaletteItemViewModel(PaletteItemKind.Region, MapText.PaletteRegion));
+    }
+
     IsShown = true;
   }
 
+  // Everything but the region, which every level that holds regions offers.
   private IEnumerable<PaletteItemViewModel> ItemsFor(MapLevelViewModel level)
   {
     switch (level)
@@ -70,6 +76,8 @@ public partial class PaletteViewModel : ObservableObject
           new PaletteItemViewModel(PaletteItemKind.BuildUnit, MapText.PaletteBuildUnit),
           new PaletteItemViewModel(PaletteItemKind.ExternalPackage, MapText.PaletteExternalPackage),
         };
+      case RegionLevelViewModel:
+        return Array.Empty<PaletteItemViewModel>();
       case CodeLevelViewModel codeLevel when codeLevel.Scope.Box is CodeBoxRef box:
         return CodeItemsFor(box.Owner);
       case MethodFlowLevelViewModel:

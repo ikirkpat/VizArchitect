@@ -172,302 +172,324 @@ Until A13, a region write with a plan open throws `DomainRuleException` rather t
 - [x] T086 [A2] GREEN: Give the menu and drop spot to `RegionMenu` through `Desktop/ViewModels/MapDropSpot.cs`, measured from the region around it with `RegionGeometry.OffsetFrom` in `Desktop/Map/MapCanvas.cs`.
   - Changed: only empty space is wired, since no region is drawn yet to measure from. The rest is T117a.
 - [x] T087 [A2] REFACTOR: Re-run `UiTests`.
-- [ ] T088 [P] [A2] RED (unit): `RegionCommandsTests.Add_PrintsTheRegionWithItsPickedColor` in `CliTests/Commands/RegionCommandsTests.cs`. Fails: no `region` command.
-  - **Start here. Read [handoff/handoff.md](handoff/handoff.md) first**: where the work stands and what to watch for.
-- [ ] T089 [A2] RED (unit): `RegionCommandsTests.List_AndShow_PrintEveryField` in `CliTests/Commands/RegionCommandsTests.cs`. Fails: no `region` command.
-- [ ] T090 [A2] RED (unit): `RegionCommandsTests.Show_AnUnknownRegion_FailsWithRule` in `CliTests/Commands/RegionCommandsTests.cs`. Fails: no `region` command.
-- [ ] T091 [P] [A2] RED (unit): `DescribeCommandTests.Describe_ListsTheRegionGroup` in `CliTests/Commands/DescribeCommandTests.cs`. Fails: no `region` command.
-- [ ] T092 [A2] GREEN: Add `Cli/Commands/RegionCommands.cs` (`list`, `show`, `add` with `--name`, `--description`, `--shape`, `--hollow`, `--color`, `--parent`, `--level`) to `CommandTree.cs`; `Output/RegionOutput.cs`, `RegionListOutput.cs`, `SingleRegionOutput.cs`; `OutputMapper.RegionOf`; names in `CommandNames.cs`, `OptionNames.cs`, `ResultFields.cs`, text in `CliText.cs`; `world` and `region:<id>` scopes in `Running/ScopeText.cs`.
-- [ ] T093 [A2] REFACTOR: Re-run `CliTests`.
+- [x] T088 [P] [A2] RED (unit): `RegionCommandsTests.Add_PrintsTheRegionWithItsPickedColor` in `CliTests/Commands/RegionCommandsTests.cs`. Fails: no `region` command.
+- [x] T089 [A2] RED (unit): `RegionCommandsTests.List_AndShow_PrintEveryField` in `CliTests/Commands/RegionCommandsTests.cs`. Fails: no `region` command.
+- [x] T090 [A2] RED (unit): `RegionCommandsTests.Show_AnUnknownRegion_FailsWithRule` in `CliTests/Commands/RegionCommandsTests.cs`. Fails: no `region` command.
+- [x] T091 [P] [A2] RED (unit): `DescribeCommandTests.Describe_ListsTheRegionGroup` in `CliTests/Commands/DescribeCommandTests.cs`. Fails: no `region` command.
+- [x] T092 [A2] GREEN: Add `Cli/Commands/RegionCommands.cs` (`list`, `show`, `add` with `--name`, `--description`, `--shape`, `--hollow`, `--color`, `--parent`, `--level`) to `CommandTree.cs`; `Output/RegionOutput.cs`, `RegionListOutput.cs`, `SingleRegionOutput.cs`; `OutputMapper.RegionOf`; names in `CommandNames.cs`, `OptionNames.cs`, `ResultFields.cs`, text in `CliText.cs`; `world` and `region:<id>` scopes in `Running/ScopeText.cs`.
+  - Added tests: `ScopeTextTests.Parse_ReadsTheWorldAndARegion_AndWritesThemBack` and `RegionCommandsTests.Add_WithOnlyAName_IsASolidRectangleOnTheSystemLevel`. `ScopeText` also writes external system and system boxes and region link ends, since a region's output needs them.
+- [x] T093 [A2] REFACTOR: Re-run `CliTests`.
 
 ## Phase 5: A3 — Show regions on a level (request 2, 15; flows show-regions)
 
 **Goal:** a level shows its regions as dashed shapes with their nodes inside; asking without regions gives today's map. **Test on its own:** `CodeMapBuilder` tests on systems restored with regions, headless UI tests of the drawing, and `map show`.
 
-- [ ] T094 [A3] RED (unit): `CodeMapBuilderRegionTests.Build_WithoutShowsRegions_IsTodaysMap` in `CoreTests/CodeMaps/CodeMapBuilderRegionTests.cs`. **Guard test**: with regions in the system, the map without them must stay as it is.
-- [ ] T095 [A3] RED (unit): `CodeMapBuilderRegionTests.Build_PutsAPlacedNodeInItsRegionInsteadOfItsParentBox` in `CoreTests/CodeMaps/CodeMapBuilderRegionTests.cs`. Fails: regions aren't in the map.
-- [ ] T096 [A3] RED (unit): `CodeMapBuilderRegionTests.Build_LeavesOutARegionWhoseNodesAreOnlyImplicitlyHere` in `CoreTests/CodeMaps/CodeMapBuilderRegionTests.cs`. Fails: regions aren't in the map.
-- [ ] T097 [A3] RED (unit): `CodeMapBuilderRegionTests.Build_ShowsARegionWhereverOneNestedInItShows` in `CoreTests/CodeMaps/CodeMapBuilderRegionTests.cs`. Fails: regions aren't in the map.
-- [ ] T098 [A3] RED (unit): `CodeMapBuilderRegionTests.Build_ShowsAnEmptyRegionOnItsHomeLevel` in `CoreTests/CodeMaps/CodeMapBuilderRegionTests.cs`. Fails: regions aren't in the map.
-- [ ] T099 [A3] RED (unit): `CodeMapBuilderRegionTests.Build_ShowsEveryLayerOfAnOnionIfOneShows` in `CoreTests/CodeMaps/CodeMapBuilderRegionTests.cs`. Fails: regions aren't in the map.
-- [ ] T100 [A3] RED (unit): `CodeMapBuilderRegionTests.Build_ShowsOnlySubRegionsWithSomethingToShowInOrder` in `CoreTests/CodeMaps/CodeMapBuilderRegionTests.cs`. Fails: regions aren't in the map.
-- [ ] T101 [A3] RED (unit): `CodeMapBuilderRegionTests.BuildWorldLevel_HoldsTheSystemsAndTheirRegions` in `CoreTests/CodeMaps/CodeMapBuilderRegionTests.cs`. Fails: there's no world scope.
-- [ ] T102 [A3] GREEN: Add `Core/CodeMaps/RegionPlacer.cs` (`ShownOn`, `InRegions`), `ShowsRegions` on `CodeMapQuery.cs`, `ForWorld` on `CodeScope.cs`, `BuildWorldLevel` in `CodeMapBuilder.cs`, `Core/Systems/RegionSurrounding.cs` (`OuterOf`, `LayersOf`) and `Core/Systems/RegionDivision.cs` (`OrderOn`); map the look and scopes in `ApiAdapters/CodeMapMapper.cs`.
-- [ ] T103 [A3] REFACTOR: Keep region work out of the builder's existing paths. Re-run `CoreTests`.
-- [ ] T104 [P] [A3] RED (unit): `MapBoxViewModelTests.ARegionBox_CarriesItsLookAndIsARegion` in `DeskTests/ViewModels/MapBoxViewModelTests.cs`. Fails: no `IsRegion`.
-- [ ] T105 [P] [A3] RED (unit): `SystemLevelViewModelTests.Boxes_WithRegions_ComeFromTheCodeMap` in `DeskTests/ViewModels/SystemLevelViewModelTests.cs`. Fails: the System level doesn't read the code map.
-- [ ] T106 [P] [A3] RED (unit): `WorldLevelViewModelTests.Boxes_WithRegions_ComeFromTheCodeMap` in `DeskTests/ViewModels/WorldLevelViewModelTests.cs`. Fails: the world view doesn't read the code map.
-- [ ] T107 [P] [A3] RED (unit): `RegionTonesTests.BorderOnFill_AlwaysHasAContrastOfAtLeastFourAndAHalf` in `DeskTests/Map/RegionTonesTests.cs`. Fails: no `RegionTones`.
-- [ ] T108 [P] [A3] RED (unit): `BoxPlacementsTests.Sync_KeepsASavedRegionAtItsSpotAndLaysTheRestAroundIt` in `DeskTests/Map/BoxPlacementsTests.cs`. Fails: `BoxPlacements` doesn't know regions.
-- [ ] T109 [A3] RED (unit): `BoxPlacementsTests.BoxAt_InAnOnionsMiddle_IsTheInnerLayer` in `DeskTests/Map/BoxPlacementsTests.cs`. Fails: `BoxAt` uses rectangles.
-- [ ] T110 [P] [A3] RED (unit): `LinkGeometryTests.LineEnds_AtARegion_MeetItsOutline` in `DeskTests/Map/LinkGeometryTests.cs`. Fails: line ends use rectangles.
-- [ ] T111 [A3] RED (unit): `LinkGeometryTests.LineEnds_BetweenTouchingLayers_RunBetweenTheirNames` in `DeskTests/Map/LinkGeometryTests.cs`. Fails: line ends use rectangles.
-- [ ] T112 [A3] GREEN: Add `IsRegion`, `RegionId` and `RegionLook` to `MapBoxViewModel.cs`; `ShowsRegions` to `CodeShowOptions.cs`; `ScopeRef` to `MapLevelViewModel.cs`; make `SystemLevelViewModel.cs` and `WorldLevelViewModel.cs` read `CodeMapFor` while regions show, and `ComponentLevelViewModel.cs` and `CodeLevelViewModel.cs` ask theirs with regions.
-- [ ] T113 [A3] GREEN: Add `Desktop/Map/RegionTones.cs` (a very light tint for the fill, Q42); place regions with `RegionLayout` in `BoxPlacements.cs`, using outlines in `BoxAt` and `BoxesInside`; end lines on outlines in `LinkGeometry.cs`.
-- [ ] T114 [A3] REFACTOR: Re-run `DeskTests`.
-- [ ] T115 [A3] RED (UI): `RegionTests.ARegion_IsDrawnDashedWithItsNodesInside` in `UiTests/RegionTests.cs`. Fails: nothing draws regions.
-- [ ] T116 [A3] RED (UI): `RegionTests.AnOnionAndADividedRing_ClickFindsTheRightRegion` in `UiTests/RegionTests.cs`. Fails: nothing draws regions.
-- [ ] T117 [A3] GREEN: Add `Desktop/Map/MapCanvas.Regions.cs`: draw fill, dashed border and name for each outline.
-- [ ] T117a [A3] RED (UI), then GREEN: right-clicking inside a drawn region and picking Add Region nests the new one in it, at the spot measured from that region with `RegionGeometry.OffsetFrom`. Moved here from T086. Test in `UiTests/RegionTests.cs`; code in `MapDropSpot.cs`, `RegionMenu.cs`, `RegionDialogViewModel.cs` and `MapCanvas.cs`.
-- [ ] T118 [A3] REFACTOR: Re-run `UiTests`.
-- [ ] T119 [A3] RED (unit): `MapCommandsTests.Show_PrintsRegionBoxesWithTheirLook` in `CliTests/Commands/MapCommandsTests.cs`. Fails: boxes have no region.
-- [ ] T120 [A3] RED (unit): `MapCommandsTests.Show_WithScopeWorld_PrintsTheWorldView` in `CliTests/Commands/MapCommandsTests.cs`. Fails: `world` isn't a scope.
-- [ ] T121 [A3] GREEN: In `Cli/Commands/MapCommands.cs` ask with `ShowsRegions`; add the region look to `Output/BoxOutput.cs`; read and write `external-system:<id>` as a box in `ScopeText.cs`.
-- [ ] T122 [A3] REFACTOR: Re-run `CliTests`.
-- [ ] T123 [A3] RED (performance): `MapActionTimingTests.CodeMap_WithManyRegions_StaysWithinTheMapTarget` in `tests/Core/VizArchitect.Core.PerformanceTests/MapActionTimingTests.cs`. Fails: the test needs a region level, and any repeated scan in `RegionPlacer` shows here. If it passes at once, keep it as a guard test.
-- [ ] T124 [A3] GREEN: Look placements up by key once per map in `RegionPlacer.cs`, so the time grows with boxes shown, not boxes times regions.
-- [ ] T125 [A3] REFACTOR: Re-run `CoreTests` and the performance test.
+- [x] T094 [A3] RED (unit): `CodeMapBuilderRegionTests.Build_WithoutShowsRegions_IsTodaysMap` in `CoreTests/CodeMaps/CodeMapBuilderRegionTests.cs`. **Guard test**: with regions in the system, the map without them must stay as it is.
+- [x] T095 [A3] RED (unit): `CodeMapBuilderRegionTests.Build_PutsAPlacedNodeInItsRegionInsteadOfItsParentBox` in `CoreTests/CodeMaps/CodeMapBuilderRegionTests.cs`. Fails: regions aren't in the map.
+- [x] T096 [A3] RED (unit): `CodeMapBuilderRegionTests.Build_LeavesOutARegionWhoseNodesAreOnlyImplicitlyHere` in `CoreTests/CodeMaps/CodeMapBuilderRegionTests.cs`. Fails: regions aren't in the map.
+- [x] T097 [A3] RED (unit): `CodeMapBuilderRegionTests.Build_ShowsARegionWhereverOneNestedInItShows` in `CoreTests/CodeMaps/CodeMapBuilderRegionTests.cs`. Fails: regions aren't in the map.
+- [x] T098 [A3] RED (unit): `CodeMapBuilderRegionTests.Build_ShowsAnEmptyRegionOnItsHomeLevel` in `CoreTests/CodeMaps/CodeMapBuilderRegionTests.cs`. Fails: regions aren't in the map.
+- [x] T099 [A3] RED (unit): `CodeMapBuilderRegionTests.Build_ShowsEveryLayerOfAnOnionIfOneShows` in `CoreTests/CodeMaps/CodeMapBuilderRegionTests.cs`. Fails: regions aren't in the map.
+- [x] T100 [A3] RED (unit): `CodeMapBuilderRegionTests.Build_ShowsOnlySubRegionsWithSomethingToShowInOrder` in `CoreTests/CodeMaps/CodeMapBuilderRegionTests.cs`. Fails: regions aren't in the map.
+- [x] T101 [A3] RED (unit): `CodeMapBuilderRegionTests.BuildWorldLevel_HoldsTheSystemsAndTheirRegions` in `CoreTests/CodeMaps/CodeMapBuilderRegionTests.cs`. Fails: there's no world scope.
+- [x] T102 [A3] GREEN: Add `Core/CodeMaps/RegionPlacer.cs` (`ShownOn`, `InRegions`), `ShowsRegions` on `CodeMapQuery.cs`, `ForWorld` on `CodeScope.cs`, `BuildWorldLevel` in `CodeMapBuilder.cs`, `Core/Systems/RegionSurrounding.cs` (`OuterOf`, `LayersOf`) and `Core/Systems/RegionDivision.cs` (`OrderOn`); map the look and scopes in `ApiAdapters/CodeMapMapper.cs`.
+- [x] T103 [A3] REFACTOR: Keep region work out of the builder's existing paths. Re-run `CoreTests`.
+  - Added: `CodeMaps/RegionLook.cs`; `RegionOf` a box around the scope is left alone (Q18); a context box with nothing left in it isn't drawn; `ForRegion` on Core's `PlanItemRef`; sub-region order in `RegionMapper.cs`. `RegionNesting` now reads surrounding from `RegionSurrounding`. T096 passed at once, since no regions were drawn yet.
+- [x] T104 [P] [A3] RED (unit): `MapBoxViewModelTests.ARegionBox_CarriesItsLookAndIsARegion` in `DeskTests/ViewModels/MapBoxViewModelTests.cs`. Fails: no `IsRegion`.
+- [x] T105 [P] [A3] RED (unit): `SystemLevelViewModelTests.Boxes_WithRegions_ComeFromTheCodeMap` in `DeskTests/ViewModels/SystemLevelViewModelTests.cs`. Fails: the System level doesn't read the code map.
+- [x] T106 [P] [A3] RED (unit): `WorldLevelViewModelTests.Boxes_WithRegions_ComeFromTheCodeMap` in `DeskTests/ViewModels/WorldLevelViewModelTests.cs`. Fails: the world view doesn't read the code map.
+- [x] T107 [P] [A3] RED (unit): `RegionTonesTests.BorderOnFill_AlwaysHasAContrastOfAtLeastFourAndAHalf` in `DeskTests/Map/RegionTonesTests.cs`. Fails: no `RegionTones`.
+- [x] T108 [P] [A3] RED (unit): `BoxPlacementsTests.Sync_KeepsASavedRegionAtItsSpotAndLaysTheRestAroundIt` in `DeskTests/Map/BoxPlacementsTests.cs`. Fails: `BoxPlacements` doesn't know regions.
+- [x] T109 [A3] RED (unit): `BoxPlacementsTests.BoxAt_InAnOnionsMiddle_IsTheInnerLayer` in `DeskTests/Map/BoxPlacementsTests.cs`. Fails: `BoxAt` uses rectangles.
+- [x] T110 [P] [A3] RED (unit): `LinkGeometryTests.LineEnds_AtARegion_MeetItsOutline` in `DeskTests/Map/LinkGeometryTests.cs`. Fails: line ends use rectangles.
+- [x] T111 [A3] RED (unit): `LinkGeometryTests.LineEnds_BetweenTouchingLayers_RunBetweenTheirNames` in `DeskTests/Map/LinkGeometryTests.cs`. Fails: line ends use rectangles.
+- [x] T112 [A3] GREEN: Add `IsRegion`, `RegionId` and `RegionLook` to `MapBoxViewModel.cs`; `ShowsRegions` to `CodeShowOptions.cs`; `ScopeRef` to `MapLevelViewModel.cs`; make `SystemLevelViewModel.cs` and `WorldLevelViewModel.cs` read `CodeMapFor` while regions show, and `ComponentLevelViewModel.cs` and `CodeLevelViewModel.cs` ask theirs with regions.
+- [x] T113 [A3] GREEN: Add `Desktop/Map/RegionTones.cs` (a very light tint for the fill, Q42); place regions with `RegionLayout` in `BoxPlacements.cs`, using outlines in `BoxAt` and `BoxesInside`; end lines on outlines in `LinkGeometry.cs`.
+- [x] T114 [A3] REFACTOR: Re-run `DeskTests`.
+  - Built a little differently from the task: `Map/RegionSpots.cs` holds the region part of `BoxPlacements`, and `Map/LinkSpot.cs` is what a line starts or ends at (a box or a region). Regions have no box menu, open, toggle or source points until their own actions add them. They never fold and aren't a drop target for code. `ScopeRef` already existed.
+- [x] T115 [A3] RED (UI): `RegionTests.ARegion_IsDrawnDashedWithItsNodesInside` in `UiTests/RegionTests.cs`. Fails: nothing draws regions.
+- [x] T116 [A3] RED (UI): `RegionTests.AnOnionAndADividedRing_ClickFindsTheRightRegion` in `UiTests/RegionTests.cs`. Fails: nothing draws regions.
+- [x] T117 [A3] GREEN: Add `Desktop/Map/MapCanvas.Regions.cs`: draw fill, dashed border and name for each outline.
+- [x] T117a [A3] RED (UI), then GREEN: right-clicking inside a drawn region and picking Add Region nests the new one in it, at the spot measured from that region with `RegionGeometry.OffsetFrom`. Moved here from T086. Test in `UiTests/RegionTests.cs`; code in `MapDropSpot.cs`, `RegionMenu.cs`, `RegionDialogViewModel.cs` and `MapCanvas.cs`.
+- [x] T118 [A3] REFACTOR: Re-run `UiTests`.
+- [x] T119 [A3] RED (unit): `MapCommandsTests.Show_PrintsRegionBoxesWithTheirLook` in `CliTests/Commands/MapCommandsTests.cs`. Fails: boxes have no region.
+- [x] T120 [A3] RED (unit): `MapCommandsTests.Show_WithScopeWorld_PrintsTheWorldView` in `CliTests/Commands/MapCommandsTests.cs`. Fails: `world` isn't a scope.
+  - Passed at once: A2 already taught `ScopeText` about `world`. Kept as a guard.
+- [x] T121 [A3] GREEN: In `Cli/Commands/MapCommands.cs` ask with `ShowsRegions`; add the region look to `Output/BoxOutput.cs`; read and write `external-system:<id>` as a box in `ScopeText.cs`.
+  - An external system is a box but not a scope, so `ParseScope` turns it down.
+- [x] T122 [A3] REFACTOR: Re-run `CliTests`.
+- [x] T123 [A3] RED (performance): `MapActionTimingTests.CodeMap_WithManyRegions_StaysWithinTheMapTarget` in `tests/Core/VizArchitect.Core.PerformanceTests/MapActionTimingTests.cs`. Fails: the test needs a region level, and any repeated scan in `RegionPlacer` shows here. If it passes at once, keep it as a guard test.
+  - Passed at once, kept as a guard. The regions are written to the copied sample's files, since nothing places nodes through the API yet.
+- [x] T124 [A3] GREEN: Look placements up by key once per map in `RegionPlacer.cs`, so the time grows with boxes shown, not boxes times regions.
+- [x] T125 [A3] REFACTOR: Re-run `CoreTests` and the performance test.
 
 ## Phase 6: A4 — Turn the Architectural Shape View on and off (request 3; flow toggle-view)
 
 **Goal:** a per-window check item in the View menu. **Test on its own:** view model tests and a View menu UI test.
 
-- [ ] T126 [P] [A4] RED (unit): `SystemMapViewModelTests.IsShowingRegions_StartsOnAndReloadsTheLevelWhenChanged` in `DeskTests/ViewModels/SystemMapViewModelTests.cs`. Fails: no `IsShowingRegions`.
-- [ ] T127 [A4] RED (unit): `SystemMapViewModelTests.ASplitWindow_CopiesIsShowingRegions` in `DeskTests/ViewModels/SystemMapViewModelTests.cs`. Fails: `MapViewState` doesn't carry it.
-- [ ] T128 [P] [A4] RED (unit): `MainWindowViewModelTests.ToggleRegions_WorksWhileReadOnlyAndIsNeverUnsavedWork` in `DeskTests/ViewModels/MainWindowViewModelTests.cs`. Fails: no `ToggleRegionsCommand`.
-- [ ] T129 [P] [A4] RED (UI): `ViewMenuTests.ArchitecturalShapeView_TurnedOff_PutsNodesBackInTheirParents` in `UiTests/ViewMenuTests.cs`. Fails: no such item.
-- [ ] T130 [A4] GREEN: Add `IsShowingRegions` to `SystemMapViewModel.cs` and `MapViewState.cs`, `ToggleRegionsCommand` to `MainWindowViewModel.cs`, and the check item to `Views/MainWindow.axaml` with text in `WindowText.cs`.
-- [ ] T131 [A4] REFACTOR: Re-run `DeskTests` and `UiTests`.
+- [x] T126 [P] [A4] RED (unit): `SystemMapViewModelTests.IsShowingRegions_StartsOnAndReloadsTheLevelWhenChanged` in `DeskTests/ViewModels/SystemMapViewModelTests.cs`. Fails: no `IsShowingRegions`.
+- [x] T127 [A4] RED (unit): `SystemMapViewModelTests.ASplitWindow_CopiesIsShowingRegions` in `DeskTests/ViewModels/SystemMapViewModelTests.cs`. Fails: `MapViewState` doesn't carry it.
+- [x] T128 [P] [A4] RED (unit): `MainWindowViewModelTests.ToggleRegions_WorksWhileReadOnlyAndIsNeverUnsavedWork` in `DeskTests/ViewModels/MainWindowViewModelTests.cs`. Fails: no `ToggleRegionsCommand`.
+- [x] T129 [P] [A4] RED (UI): `ViewMenuTests.ArchitecturalShapeView_TurnedOff_PutsNodesBackInTheirParents` in `UiTests/ViewMenuTests.cs`. Fails: no such item.
+- [x] T130 [A4] GREEN: Add `IsShowingRegions` to `SystemMapViewModel.cs` and `MapViewState.cs`, `ToggleRegionsCommand` to `MainWindowViewModel.cs`, and the check item to `Views/MainWindow.axaml` with text in `WindowText.cs`.
+- [x] T131 [A4] REFACTOR: Re-run `DeskTests` and `UiTests`.
 
 ## Phase 7: A5 — Connect regions (request 6; flows connect-regions; D5)
 
 **Goal:** "depends on" and "results in calls to" by hand, in both apps. **Test on its own:** catalog and link rule tests, a UI link, and `link add`.
 
-- [ ] T132 [P] [A5] RED (unit): `IntegrationCatalogTests.RegionPatterns_AreOnRegionsOnly` in `CoreTests/Systems/Integrations/IntegrationCatalogTests.cs`. Fails: the patterns don't exist.
-- [ ] T133 [P] [A5] RED (unit): `RegionNestingTests.IsInside_ThroughSeveralRegions_IsTrue` in `CoreTests/Systems/RegionNestingTests.cs`. Fails: no `RegionNesting`.
-- [ ] T134 [A5] RED (unit): `RegionNestingTests.ParentOf_ASurroundedRegion_IsTheOuterOnesParent` in `CoreTests/Systems/RegionNestingTests.cs`. Fails: no `RegionNesting`.
-- [ ] T135 [P] [A5] RED (unit): `SoftwareSystemIntegrationTests.AddIntegration_DependsOnThatMakesALoop_Throws` in `CoreTests/Systems/SoftwareSystemIntegrationTests.cs`. Fails: regions have no points.
-- [ ] T136 [A5] RED (unit): `SoftwareSystemIntegrationTests.AddIntegration_ResultsInCallsToThatLoops_IsAllowed` in `CoreTests/Systems/SoftwareSystemIntegrationTests.cs`. Fails: regions have no points.
-- [ ] T137 [A5] RED (unit): `SoftwareSystemIntegrationTests.AddIntegration_BetweenARegionAndOneInsideIt_Throws` in `CoreTests/Systems/SoftwareSystemIntegrationTests.cs`. Fails: regions have no points.
-- [ ] T138 [A5] RED (unit): `SoftwareSystemIntegrationTests.AddIntegration_BetweenLayersOfAnOnion_IsAllowed` in `CoreTests/Systems/SoftwareSystemIntegrationTests.cs`. Fails: regions have no points.
-- [ ] T139 [P] [A5] RED (integration): `JsonSystemFolderStoreRegionTests.SaveThenLoad_KeepsRegionConnections` in `CoreIT/Storage/JsonSystemFolderStoreRegionTests.cs`. Fails: region connections can't be made, so can't be saved.
-- [ ] T140 [P] [A5] RED (unit): `IntegrationChangeTests.AddIntegration_BetweenRegions_WritesTheSourceRegionsFile` in `CoreTests/Editing/Changes/IntegrationChangeTests.cs`. Fails: the change doesn't know region files.
-- [ ] T141 [A5] GREEN: Add `Core/Systems/RegionNesting.cs` (`IsInside`, `ParentOf`); the `depends-on` and `results-in-calls-to` patterns and their four points in `Core/Systems/Integrations/IntegrationCatalog.cs`; region ends and the "one inside the other" rule in `SoftwareSystem.Integrations.cs`; region files in `Core/Editing/Changes/LinkFiles.cs`; region ends in the Api's `SourcePointsOn`, `LinkTargetsFor`, `AddIntegration` and `RemoveIntegration`.
-- [ ] T142 [A5] REFACTOR: Re-run `CoreTests` and `CoreIT`.
-- [ ] T143 [P] [A5] RED (unit): `MapLevelViewModelTests.LinkEndOf_ARegionBox_IsTheRegion` in `DeskTests/ViewModels/MapLevelViewModelTests.cs`. Fails: no region end.
-- [ ] T144 [P] [A5] RED (UI): `LinkTests.DraggingFromARegionsIcon_ConnectsTwoRegions` in `UiTests/LinkTests.cs`. Fails: regions show no icons.
-- [ ] T145 [A5] GREEN: Return `LinkEndRef.ForRegion` from `LinkEndOf` in `MapLevelViewModel.cs`; add the two icons to `Desktop/Map/IntegrationIcons.cs`; cancel on empty space for a region link.
-- [ ] T146 [A5] REFACTOR: Re-run `DeskTests` and `UiTests`.
-- [ ] T147 [P] [A5] RED (unit): `LinkCommandsTests.Add_BetweenRegions_PrintsTheLink` in `CliTests/Commands/LinkCommandsTests.cs`. Fails: `region:<id>` isn't a link end.
-- [ ] T148 [P] [A5] RED (unit): `ScopeTextTests.RegionLinkEnd_ReadsAndWritesTheSameText` in `CliTests/Running/ScopeTextTests.cs`. Fails: `region:<id>` isn't a link end.
-- [ ] T149 [A5] GREEN: Read and write region ends in `Cli/Running/ScopeText.cs` and `LinkText.cs`; show links in `RegionOutput.cs`.
-- [ ] T150 [A5] REFACTOR: Re-run `CliTests`.
+- [x] T132 [P] [A5] RED (unit): `IntegrationCatalogTests.RegionPatterns_AreOnRegionsOnly` in `CoreTests/Systems/Integrations/IntegrationCatalogTests.cs`. Fails: the patterns don't exist.
+- [x] T133 [P] [A5] RED (unit): `RegionNestingTests.IsInside_ThroughSeveralRegions_IsTrue` in `CoreTests/Systems/RegionNestingTests.cs`. Fails: no `RegionNesting`.
+- [x] T134 [A5] RED (unit): `RegionNestingTests.ParentOf_ASurroundedRegion_IsTheOuterOnesParent` in `CoreTests/Systems/RegionNestingTests.cs`. Fails: no `RegionNesting`.
+- [x] T135 [P] [A5] RED (unit): `SoftwareSystemIntegrationTests.AddIntegration_DependsOnThatMakesALoop_Throws` in `CoreTests/Systems/SoftwareSystemIntegrationTests.cs`. Fails: regions have no points.
+- [x] T136 [A5] RED (unit): `SoftwareSystemIntegrationTests.AddIntegration_ResultsInCallsToThatLoops_IsAllowed` in `CoreTests/Systems/SoftwareSystemIntegrationTests.cs`. Fails: regions have no points.
+- [x] T137 [A5] RED (unit): `SoftwareSystemIntegrationTests.AddIntegration_BetweenARegionAndOneInsideIt_Throws` in `CoreTests/Systems/SoftwareSystemIntegrationTests.cs`. Fails: regions have no points.
+- [x] T138 [A5] RED (unit): `SoftwareSystemIntegrationTests.AddIntegration_BetweenLayersOfAnOnion_IsAllowed` in `CoreTests/Systems/SoftwareSystemIntegrationTests.cs`. Fails: regions have no points.
+- [x] T139 [P] [A5] RED (integration): `JsonSystemFolderStoreRegionTests.SaveThenLoad_KeepsRegionConnections` in `CoreIT/Storage/JsonSystemFolderStoreRegionTests.cs`. Fails: region connections can't be made, so can't be saved.
+- [x] T140 [P] [A5] RED (unit): `IntegrationChangeTests.AddIntegration_BetweenRegions_WritesTheSourceRegionsFile` in `CoreTests/Editing/Changes/IntegrationChangeTests.cs`. Fails: the change doesn't know region files.
+- [x] T141 [A5] GREEN: Add `Core/Systems/RegionNesting.cs` (`IsInside`, `ParentOf`); the `depends-on` and `results-in-calls-to` patterns and their four points in `Core/Systems/Integrations/IntegrationCatalog.cs`; region ends and the "one inside the other" rule in `SoftwareSystem.Integrations.cs`; region files in `Core/Editing/Changes/LinkFiles.cs`; region ends in the Api's `SourcePointsOn`, `LinkTargetsFor`, `AddIntegration` and `RemoveIntegration`.
+- [x] T141a [A5] RED (unit), then GREEN: `CodeMapBuilderRegionTests.Build_ConnectedRegionsShownHere_HaveALineBetweenThem` in `CoreTests/CodeMaps/CodeMapBuilderRegionTests.cs`; add saved links between shown regions as saved lines in `CodeMapBuilder.cs`. Added while doing A3: no task drew region connections.
+- [x] T142 [A5] REFACTOR: Re-run `CoreTests` and `CoreIT`.
+- [x] T143 [P] [A5] RED (unit): `MapLevelViewModelTests.LinkEndOf_ARegionBox_IsTheRegion` in `DeskTests/ViewModels/MapLevelViewModelTests.cs`. Fails: no region end.
+- [x] T144 [P] [A5] RED (UI): `LinkTests.DraggingFromARegionsIcon_ConnectsTwoRegions` in `UiTests/LinkTests.cs`. Fails: regions show no icons.
+- [x] T145 [A5] GREEN: Return `LinkEndRef.ForRegion` from `LinkEndOf` in `MapLevelViewModel.cs`; add the two icons to `Desktop/Map/IntegrationIcons.cs`; cancel on empty space for a region link.
+- [x] T146 [A5] REFACTOR: Re-run `DeskTests` and `UiTests`.
+- [x] T147 [P] [A5] RED (unit): `LinkCommandsTests.Add_BetweenRegions_PrintsTheLink` in `CliTests/Commands/LinkCommandsTests.cs`. Fails: `region:<id>` isn't a link end.
+- [x] T148 [P] [A5] RED (unit): `ScopeTextTests.RegionLinkEnd_ReadsAndWritesTheSameText` in `CliTests/Running/ScopeTextTests.cs`. Fails: `region:<id>` isn't a link end.
+- [x] T149 [A5] GREEN: Read and write region ends in `Cli/Running/ScopeText.cs` and `LinkText.cs`; show links in `RegionOutput.cs`.
+- [x] T150 [A5] REFACTOR: Re-run `CliTests`.
 
 ## Phase 8: A6 — Place nodes and nest regions (request 4, 5; flows move-to-region)
 
 **Goal:** nodes and regions go in and out by menu, drag and command, asking before anything is dropped. **Test on its own:** Core rule tests, drop tests, a UI drag test, and `region place` / `take-out`.
 
-- [ ] T151 [P] [A6] RED (unit): `SoftwareSystemRegionTests.MoveToRegion_ANodeInAnother_TakesItOutOfTheFirst` in `CoreTests/Systems/SoftwareSystemRegionTests.cs`. Fails: no `MoveToRegion`.
-- [ ] T152 [A6] RED (unit): `SoftwareSystemRegionTests.MoveToRegion_SomethingInsideAPlacedNode_ThrowsNamingTheNode` in `CoreTests/Systems/SoftwareSystemRegionTests.cs`. Fails: no `MoveToRegion`.
-- [ ] T153 [A6] RED (unit): `SoftwareSystemRegionTests.MoveToRegion_ANodeInAPlacedFolderOrNamespace_Throws` in `CoreTests/Systems/SoftwareSystemRegionTests.cs`. Fails: no `MoveToRegion`.
-- [ ] T154 [A6] RED (unit): `SoftwareSystemRegionTests.MoveToRegion_ANodeHoldingPlacedNodes_DropsTheirPlacements` in `CoreTests/Systems/SoftwareSystemRegionTests.cs`. Fails: no `MoveToRegion`.
-- [ ] T155 [A6] RED (unit): `SoftwareSystemRegionTests.MoveToRegion_TheOpenSystem_Throws` in `CoreTests/Systems/SoftwareSystemRegionTests.cs`. Fails: no `MoveToRegion`.
-- [ ] T156 [A6] RED (unit): `SoftwareSystemRegionTests.MoveToRegion_NeverChangesTheNodesOwnParent` in `CoreTests/Systems/SoftwareSystemRegionTests.cs`. Fails: no `MoveToRegion`.
-- [ ] T157 [A6] RED (unit): `SoftwareSystemRegionTests.MoveToRegion_ARegion_ClearsItsSavedArrangements` in `CoreTests/Systems/SoftwareSystemRegionTests.cs`. Fails: no `MoveToRegion`.
-- [ ] T158 [A6] RED (unit): `SoftwareSystemRegionTests.WhatMoveDrops_ListsExactlyWhatMoveToRegionDrops` in `CoreTests/Systems/SoftwareSystemRegionTests.cs`. Fails: no `WhatMoveDrops`.
-- [ ] T159 [P] [A6] RED (unit): `RegionNestingTests.ConnectionsBrokenBy_AMove_IncludesThoseOfRegionsNestedFurther` in `CoreTests/Systems/RegionNestingTests.cs`. Fails: no `ConnectionsBrokenBy`.
-- [ ] T160 [A6] GREEN: Add `ConnectionsBrokenBy` to `Core/Systems/RegionNesting.cs`, and `MoveToRegion` and `WhatMoveDrops` in `SoftwareSystem.Regions.cs`: refuses circles, drops placements and broken connections. Both use one rule.
-- [ ] T161 [A6] REFACTOR: Re-run `CoreTests`.
-- [ ] T162 [A6] RED (unit): `OpenSystemApiRegionTests.MoveToRegionCheckFor_GivesTheReasonOrWhatWouldBeDropped` in `CoreTests/ApiAdapters/OpenSystemApiRegionTests.cs`. Fails: no such read.
-- [ ] T163 [A6] RED (unit): `OpenSystemApiRegionTests.RegionTargetsFor_GivesAReasonOrNoneForEveryRegion` in `CoreTests/ApiAdapters/OpenSystemApiRegionTests.cs`. Fails: no such read.
-- [ ] T164 [A6] RED (unit): `OpenSystemApiRegionTests.MoveToRegion_SeveralItems_IsOneChange` in `CoreTests/ApiAdapters/OpenSystemApiRegionTests.cs`. Fails: no such write.
-- [ ] T165 [A6] RED (unit): `OpenSystemApiRegionTests.MovingAPlacedNodeIntoAParentInARegion_DropsWhatPlacementsDroppedByMoveListed` in `CoreTests/ApiAdapters/OpenSystemApiRegionTests.cs`. Fails: no `PlacementsDroppedByMove`.
-- [ ] T166 [A6] GREEN: Add `MoveToRegion`, `MoveToRegionCheckFor`, `RegionTargetsFor` and `PlacementsDroppedByMove` to `IOpenSystem.cs`, `OpenSystemApi.Regions.cs` and `FakeOpenSystem.Regions.cs`; add `Core/Editing/Changes/MoveToRegionChange.cs`; drop inner placements in the existing code, build unit and package group moves.
-- [ ] T167 [A6] REFACTOR: Re-run `CoreTests`.
-- [ ] T168 [P] [A6] RED (unit): `RegionDropTests.TargetOf_WithNestedRegions_IsTheInnermostUnderThePointer` in `DeskTests/Map/RegionDropTests.cs`. Fails: no `RegionDrop`.
-- [ ] T169 [A6] RED (unit): `RegionDropTests.TargetOf_ANodeOverAMiddle_IsNoRegion` in `DeskTests/Map/RegionDropTests.cs`. Fails: no `RegionDrop`.
-- [ ] T170 [A6] RED (unit): `RegionDropTests.TargetOf_OutsideItsOwnRegion_TakesItOut` in `DeskTests/Map/RegionDropTests.cs`. Fails: no `RegionDrop`.
-- [ ] T171 [P] [A6] RED (unit): `RegionMovesTests.Move_ThatDropsSomething_AsksFirstAndCancelChangesNothing` in `DeskTests/ViewModels/RegionMovesTests.cs`. Fails: no `RegionMoves`.
-- [ ] T172 [P] [A6] RED (unit): `MoveToRegionDialogViewModelTests.Choices_AreTheSystemsRegions` in `DeskTests/ViewModels/MoveToRegionDialogViewModelTests.cs`. Fails: no such dialog.
-- [ ] T173 [P] [A6] RED (unit): `RegionMenuTests.NodeItems_HaveMoveToRegion_AndRemoveOnlyWhenPlaced` in `DeskTests/ViewModels/RegionMenuTests.cs`. Fails: no node items.
-- [ ] T174 [P] [A6] RED (unit): `RegionLevelActionsTests.DropInRegion_WhenRefused_ShowsTheReason` in `DeskTests/ViewModels/RegionLevelActionsTests.cs`. Fails: no `DropInRegion`.
-- [ ] T175 [A6] GREEN: Add `Desktop/Map/RegionDrop.cs`; `ViewModels/RegionMoves.cs` (`Move`, `ConfirmDrops`), `MoveToRegionDialogViewModel.cs`, `NodeItems` in `RegionMenu.cs`, `StartRegionDrag` and `DropInRegion` in `MapLevelViewModel.cs`; `Views/MoveToRegionDialog.axaml(.cs)`. Ask through `PlacementsDroppedByMove` before Move to Component…, code paste and package group drops.
-- [ ] T176 [A6] REFACTOR: Re-run `DeskTests`.
-- [ ] T177 [A6] RED (UI): `RegionTests.DraggingANodeOntoARegion_HighlightsItAndPlacesTheNode` in `UiTests/RegionTests.cs`. Fails: drags ignore regions.
-- [ ] T178 [A6] RED (UI): `RegionTests.MoveToRegionFromTheMenu_PlacesTheSelection` in `UiTests/RegionTests.cs`. Fails: the menu isn't on every level.
-- [ ] T179 [A6] RED (UI): `RegionTests.DroppingABuildUnitOnAnotherComponent_StillMovesItThere` in `UiTests/RegionTests.cs`. **Guard test**: today's drop must keep working beside region drops.
-- [ ] T180 [A6] GREEN: Read region drops first in `Desktop/Map/MapCanvas.Dragging.cs`, then today's, then "left its region"; draw the allowed and not-allowed looks in `MapCanvas.Regions.cs`.
-- [ ] T181 [A6] REFACTOR: Re-run `UiTests`.
-- [ ] T182 [P] [A6] RED (unit): `RegionCommandsTests.Place_AndTakeOut_ReportDroppedPlacements` in `CliTests/Commands/RegionCommandsTests.cs`. Fails: no such verbs.
-- [ ] T183 [P] [A6] RED (unit): `CodeCommandsTests.Move_IntoAParentInARegion_ReportsDroppedPlacements` in `CliTests/Commands/CodeCommandsTests.cs`. Fails: nothing is reported.
-- [ ] T184 [P] [A6] RED (unit): `BuildUnitCommandsTests.Move_IntoAComponentInARegion_ReportsDroppedPlacements` in `CliTests/Commands/BuildUnitCommandsTests.cs`. Fails: nothing is reported.
-- [ ] T185 [P] [A6] RED (unit): `PackageGroupCommandsTests.Join_AGroupInARegion_ReportsDroppedPlacements` in `CliTests/Commands/PackageGroupCommandsTests.cs`. Fails: nothing is reported.
-- [ ] T186 [A6] GREEN: Add `place` and `take-out` to `RegionCommands.cs`; add `Cli/Running/MoveReports.cs` and `Output/DroppedOutput.cs`, used by `CodeCommands.cs`, `BuildUnitCommands.cs` and `PackageGroupCommands.cs`.
-- [ ] T187 [A6] REFACTOR: Re-run `CliTests`.
+- [x] T151 [P] [A6] RED (unit): `SoftwareSystemRegionTests.MoveToRegion_ANodeInAnother_TakesItOutOfTheFirst` in `CoreTests/Systems/SoftwareSystemRegionTests.cs`. Fails: no `MoveToRegion`.
+- [x] T152 [A6] RED (unit): `SoftwareSystemRegionTests.MoveToRegion_SomethingInsideAPlacedNode_ThrowsNamingTheNode` in `CoreTests/Systems/SoftwareSystemRegionTests.cs`. Fails: no `MoveToRegion`.
+- [x] T153 [A6] RED (unit): `SoftwareSystemRegionTests.MoveToRegion_ANodeInAPlacedFolderOrNamespace_Throws` in `CoreTests/Systems/SoftwareSystemRegionTests.cs`. Fails: no `MoveToRegion`.
+- [x] T154 [A6] RED (unit): `SoftwareSystemRegionTests.MoveToRegion_ANodeHoldingPlacedNodes_DropsTheirPlacements` in `CoreTests/Systems/SoftwareSystemRegionTests.cs`. Fails: no `MoveToRegion`.
+- [x] T155 [A6] RED (unit): `SoftwareSystemRegionTests.MoveToRegion_TheOpenSystem_Throws` in `CoreTests/Systems/SoftwareSystemRegionTests.cs`. Fails: no `MoveToRegion`.
+- [x] T156 [A6] RED (unit): `SoftwareSystemRegionTests.MoveToRegion_NeverChangesTheNodesOwnParent` in `CoreTests/Systems/SoftwareSystemRegionTests.cs`. Fails: no `MoveToRegion`.
+- [x] T157 [A6] RED (unit): `SoftwareSystemRegionTests.MoveToRegion_ARegion_ClearsItsSavedArrangements` in `CoreTests/Systems/SoftwareSystemRegionTests.cs`. Fails: no `MoveToRegion`.
+- [x] T158 [A6] RED (unit): `SoftwareSystemRegionTests.WhatMoveDrops_ListsExactlyWhatMoveToRegionDrops` in `CoreTests/Systems/SoftwareSystemRegionTests.cs`. Fails: no `WhatMoveDrops`.
+- [x] T159 [P] [A6] RED (unit): `RegionNestingTests.ConnectionsBrokenBy_AMove_IncludesThoseOfRegionsNestedFurther` in `CoreTests/Systems/RegionNestingTests.cs`. Fails: no `ConnectionsBrokenBy`.
+- [x] T160 [A6] GREEN: Add `ConnectionsBrokenBy` to `Core/Systems/RegionNesting.cs`, and `MoveToRegion` and `WhatMoveDrops` in `SoftwareSystem.Regions.cs`: refuses circles, drops placements and broken connections. Both use one rule.
+- [x] T161 [A6] REFACTOR: Re-run `CoreTests`.
+- [x] T162 [A6] RED (unit): `OpenSystemApiRegionTests.MoveToRegionCheckFor_GivesTheReasonOrWhatWouldBeDropped` in `CoreTests/ApiAdapters/OpenSystemApiRegionTests.cs`. Fails: no such read.
+- [x] T163 [A6] RED (unit): `OpenSystemApiRegionTests.RegionTargetsFor_GivesAReasonOrNoneForEveryRegion` in `CoreTests/ApiAdapters/OpenSystemApiRegionTests.cs`. Fails: no such read.
+- [x] T164 [A6] RED (unit): `OpenSystemApiRegionTests.MoveToRegion_SeveralItems_IsOneChange` in `CoreTests/ApiAdapters/OpenSystemApiRegionTests.cs`. Fails: no such write.
+- [x] T165 [A6] RED (unit): `OpenSystemApiRegionTests.MovingAPlacedNodeIntoAParentInARegion_DropsWhatPlacementsDroppedByMoveListed` in `CoreTests/ApiAdapters/OpenSystemApiRegionTests.cs`. Fails: no `PlacementsDroppedByMove`.
+- [x] T166 [A6] GREEN: Add `MoveToRegion`, `MoveToRegionCheckFor`, `RegionTargetsFor` and `PlacementsDroppedByMove` to `IOpenSystem.cs`, `OpenSystemApi.Regions.cs` and `FakeOpenSystem.Regions.cs`; add `Core/Editing/Changes/MoveToRegionChange.cs`; drop inner placements in the existing code, build unit and package group moves.
+- [x] T167 [A6] REFACTOR: Re-run `CoreTests`.
+- [x] T168 [P] [A6] RED (unit): `RegionDropTests.TargetOf_WithNestedRegions_IsTheInnermostUnderThePointer` in `DeskTests/Map/RegionDropTests.cs`. Fails: no `RegionDrop`.
+- [x] T169 [A6] RED (unit): `RegionDropTests.TargetOf_ANodeOverAMiddle_IsNoRegion` in `DeskTests/Map/RegionDropTests.cs`. Fails: no `RegionDrop`.
+- [x] T170 [A6] RED (unit): `RegionDropTests.TargetOf_OutsideItsOwnRegion_TakesItOut` in `DeskTests/Map/RegionDropTests.cs`. Fails: no `RegionDrop`.
+- [x] T171 [P] [A6] RED (unit): `RegionMovesTests.Move_ThatDropsSomething_AsksFirstAndCancelChangesNothing` in `DeskTests/ViewModels/RegionMovesTests.cs`. Fails: no `RegionMoves`.
+- [x] T172 [P] [A6] RED (unit): `MoveToRegionDialogViewModelTests.Choices_AreTheSystemsRegions` in `DeskTests/ViewModels/MoveToRegionDialogViewModelTests.cs`. Fails: no such dialog.
+- [x] T173 [P] [A6] RED (unit): `RegionMenuTests.NodeItems_HaveMoveToRegion_AndRemoveOnlyWhenPlaced` in `DeskTests/ViewModels/RegionMenuTests.cs`. Fails: no node items.
+- [x] T174 [P] [A6] RED (unit): `RegionLevelActionsTests.DropInRegion_WhenRefused_ShowsTheReason` in `DeskTests/ViewModels/RegionLevelActionsTests.cs`. Fails: no `DropInRegion`.
+- [x] T175 [A6] GREEN: Add `Desktop/Map/RegionDrop.cs`; `ViewModels/RegionMoves.cs` (`Move`, `ConfirmDrops`), `MoveToRegionDialogViewModel.cs`, `NodeItems` in `RegionMenu.cs`, `StartRegionDrag` and `DropInRegion` in `MapLevelViewModel.cs`; `Views/MoveToRegionDialog.axaml(.cs)`. Ask through `PlacementsDroppedByMove` before Move to Component…, code paste and package group drops.
+- [x] T176 [A6] REFACTOR: Re-run `DeskTests`.
+- [x] T177 [A6] RED (UI): `RegionTests.DraggingANodeOntoARegion_HighlightsItAndPlacesTheNode` in `UiTests/RegionTests.cs`. Fails: drags ignore regions.
+- [x] T178 [A6] RED (UI): `RegionTests.MoveToRegionFromTheMenu_PlacesTheSelection` in `UiTests/RegionTests.cs`. Fails: the menu isn't on every level.
+- [x] T179 [A6] RED (UI): `RegionTests.DroppingABuildUnitOnAnotherComponent_StillMovesItThere` in `UiTests/RegionTests.cs`. **Guard test**: today's drop must keep working beside region drops.
+- [x] T180 [A6] GREEN: Read region drops first in `Desktop/Map/MapCanvas.Dragging.cs`, then today's, then "left its region"; draw the allowed and not-allowed looks in `MapCanvas.Regions.cs`.
+  - *Note:* the drop order is: a box under the pointer that takes the drop today (a component, package group or code box), then the region under the pointer, then today's empty-space drops, then "left its region". Reading the region first would have broken drops onto a box that sits in a region.
+- [x] T181 [A6] REFACTOR: Re-run `UiTests`.
+- [x] T182 [P] [A6] RED (unit): `RegionCommandsTests.Place_AndTakeOut_ReportDroppedPlacements` in `CliTests/Commands/RegionCommandsTests.cs`. Fails: no such verbs.
+- [x] T183 [P] [A6] RED (unit): `CodeCommandsTests.Move_IntoAParentInARegion_ReportsDroppedPlacements` in `CliTests/Commands/CodeCommandsTests.cs`. Fails: nothing is reported.
+  - *Note:* the test is in `CodeCommandsPlanTests.cs`, beside the other `code move` tests.
+- [x] T184 [P] [A6] RED (unit): `BuildUnitCommandsTests.Move_IntoAComponentInARegion_ReportsDroppedPlacements` in `CliTests/Commands/BuildUnitCommandsTests.cs`. Fails: nothing is reported.
+- [x] T185 [P] [A6] RED (unit): `PackageGroupCommandsTests.Join_AGroupInARegion_ReportsDroppedPlacements` in `CliTests/Commands/PackageGroupCommandsTests.cs`. Fails: nothing is reported.
+- [x] T186 [A6] GREEN: Add `place` and `take-out` to `RegionCommands.cs`; add `Cli/Running/MoveReports.cs` and `Output/DroppedOutput.cs`, used by `CodeCommands.cs`, `BuildUnitCommands.cs` and `PackageGroupCommands.cs`.
+- [x] T187 [A6] REFACTOR: Re-run `CliTests`.
 
 ## Phase 9: A7 — Move, resize and rotate a region (request 8, 9; flows arrange-regions)
 
 **Goal:** a region's place, size and angle are saved for each level with one write per gesture. **Test on its own:** `RegionHandles` tests, a UI drag, save and reopen, and `region arrange`.
 
-- [ ] T188 [P] [A7] RED (unit): `SoftwareSystemRegionTests.ArrangeRegions_ReplacesOnlyThatLevelsArrangement` in `CoreTests/Systems/SoftwareSystemRegionTests.cs`. Fails: no `ArrangeRegions`.
-- [ ] T189 [A7] RED (unit): `SoftwareSystemRegionTests.ArrangeRegions_KeepsRotationFrom0To360AndRefusesASizeOfZero` in `CoreTests/Systems/SoftwareSystemRegionTests.cs`. Fails: no `ArrangeRegions`.
-- [ ] T190 [A7] RED (unit): `SoftwareSystemRegionTests.ArrangeRegions_ASurroundedRegionsSize_IsSavedAsTheOuterOnesMiddle` in `CoreTests/Systems/SoftwareSystemRegionTests.cs`. Fails: no `ArrangeRegions` (D6).
-- [ ] T191 [A7] RED (unit): `SoftwareSystemRegionTests.ArrangeRegions_ASubRegion_TakesAShareButNoPositionRotationOrSize` in `CoreTests/Systems/SoftwareSystemRegionTests.cs`. Fails: no `ArrangeRegions`.
-- [ ] T192 [P] [A7] RED (unit): `OpenSystemApiRegionTests.ArrangeRegions_SeveralRegions_IsOneChange` in `CoreTests/ApiAdapters/OpenSystemApiRegionTests.cs`. Fails: no such write.
-- [ ] T193 [A7] GREEN: Add `ArrangeRegions` to `SoftwareSystem.Regions.cs`, `IOpenSystem.cs`, `OpenSystemApi.Regions.cs` and the fake; add `Core/Editing/Changes/ArrangeRegionsChange.cs`.
-- [ ] T194 [A7] REFACTOR: Re-run `CoreTests`.
-- [ ] T195 [P] [A7] RED (unit): `RegionHandlesTests.HandleAt_FindsTheOuterEdgeInnerEdgeAndAnchor` in `DeskTests/Map/RegionHandlesTests.cs`. Fails: no `RegionHandles`.
-- [ ] T196 [A7] RED (unit): `RegionHandlesTests.HandleAt_OnASubRegion_FindsOnlyItsBorders` in `DeskTests/Map/RegionHandlesTests.cs`. Fails: no `RegionHandles`.
-- [ ] T197 [A7] RED (unit): `RegionHandlesTests.ResizedBy_NeverGoesBelowTheContents` in `DeskTests/Map/RegionHandlesTests.cs`. Fails: no `RegionHandles`.
-- [ ] T198 [A7] RED (unit): `RegionHandlesTests.TurnedTo_FollowsThePointerAroundTheCenter` in `DeskTests/Map/RegionHandlesTests.cs`. Fails: no `RegionHandles`.
-- [ ] T199 [P] [A7] RED (unit): `RegionLevelActionsTests.ArrangeRegions_WhenRefused_ShowsTheReasonAndPutsTheRegionBack` in `DeskTests/ViewModels/RegionLevelActionsTests.cs`. Fails: no `ArrangeRegions` on the level.
-- [ ] T200 [A7] GREEN: Add `Desktop/Map/RegionHandles.cs` and `ArrangeRegions` in `MapLevelViewModel.cs`.
-- [ ] T201 [A7] REFACTOR: Re-run `DeskTests`.
-- [ ] T202 [P] [A7] RED (UI): `RegionTests.DraggingARegion_MovesItsContentsAndWritesOnceOnRelease` in `UiTests/RegionTests.cs`. Fails: regions can't be dragged.
-- [ ] T203 [A7] RED (UI): `RegionTests.DraggingTheAnchor_TurnsTheRegionAndKeepsTextUpright` in `UiTests/RegionTests.cs`. Fails: there's no anchor.
-- [ ] T204 [P] [A7] RED (UI): `ReadOnlyTests.WhileReadOnly_RegionsHaveNoHandlesAndDontDrag` in `UiTests/ReadOnlyTests.cs`. Fails: fails once regions can be dragged; write it with the two above.
-- [ ] T205 [A7] GREEN: Add `Resizing` and `Rotating` to the canvas's `PointerDrag`, and the handles and anchor, in `MapCanvas.Regions.cs` and `MapCanvas.Dragging.cs`. Redraw on screen only; call the level once, on release.
-- [ ] T206 [A7] REFACTOR: Re-run `UiTests`.
-- [ ] T207 [A7] RED (unit): `RegionCommandsTests.Arrange_KeepsFieldsLeftOut` in `CliTests/Commands/RegionCommandsTests.cs`. Fails: no `arrange`.
-- [ ] T208 [A7] RED (unit): `RegionCommandsTests.Arrange_WithXAndNoY_FailsAsUsage` in `CliTests/Commands/RegionCommandsTests.cs`. Fails: no `arrange`.
-- [ ] T209 [A7] GREEN: Add `arrange` to `RegionCommands.cs`: `--level`, `--x`, `--y`, `--rotation`, `--width`, `--height`, `--middle-width`, `--middle-height`, `--share`.
-- [ ] T210 [A7] REFACTOR: Re-run `CliTests`.
+- [x] T188 [P] [A7] RED (unit): `SoftwareSystemRegionTests.ArrangeRegions_ReplacesOnlyThatLevelsArrangement` in `CoreTests/Systems/SoftwareSystemRegionTests.cs`. Fails: no `ArrangeRegions`.
+- [x] T189 [A7] RED (unit): `SoftwareSystemRegionTests.ArrangeRegions_KeepsRotationFrom0To360AndRefusesASizeOfZero` in `CoreTests/Systems/SoftwareSystemRegionTests.cs`. Fails: no `ArrangeRegions`.
+- [x] T190 [A7] RED (unit): `SoftwareSystemRegionTests.ArrangeRegions_ASurroundedRegionsSize_IsSavedAsTheOuterOnesMiddle` in `CoreTests/Systems/SoftwareSystemRegionTests.cs`. Fails: no `ArrangeRegions` (D6).
+- [x] T191 [A7] RED (unit): `SoftwareSystemRegionTests.ArrangeRegions_ASubRegion_TakesAShareButNoPositionRotationOrSize` in `CoreTests/Systems/SoftwareSystemRegionTests.cs`. Fails: no `ArrangeRegions`.
+- [x] T192 [P] [A7] RED (unit): `OpenSystemApiRegionTests.ArrangeRegions_SeveralRegions_IsOneChange` in `CoreTests/ApiAdapters/OpenSystemApiRegionTests.cs`. Fails: no such write.
+- [x] T193 [A7] GREEN: Add `ArrangeRegions` to `SoftwareSystem.Regions.cs`, `IOpenSystem.cs`, `OpenSystemApi.Regions.cs` and the fake; add `Core/Editing/Changes/ArrangeRegionsChange.cs`.
+  - *Note:* the code is in its own part, `SoftwareSystem.RegionArrangements.cs`, and the region changes share a base, `RegionChange.cs`, that works out the files to write. A surrounded region's size left out keeps the middle's size, so turning it can't lose the size.
+- [x] T194 [A7] REFACTOR: Re-run `CoreTests`.
+- [x] T195 [P] [A7] RED (unit): `RegionHandlesTests.HandleAt_FindsTheOuterEdgeInnerEdgeAndAnchor` in `DeskTests/Map/RegionHandlesTests.cs`. Fails: no `RegionHandles`.
+- [x] T196 [A7] RED (unit): `RegionHandlesTests.HandleAt_OnASubRegion_FindsOnlyItsBorders` in `DeskTests/Map/RegionHandlesTests.cs`. Fails: no `RegionHandles`.
+- [x] T197 [A7] RED (unit): `RegionHandlesTests.ResizedBy_NeverGoesBelowTheContents` in `DeskTests/Map/RegionHandlesTests.cs`. Fails: no `RegionHandles`.
+- [x] T198 [A7] RED (unit): `RegionHandlesTests.TurnedTo_FollowsThePointerAroundTheCenter` in `DeskTests/Map/RegionHandlesTests.cs`. Fails: no `RegionHandles`.
+- [x] T199 [P] [A7] RED (unit): `RegionLevelActionsTests.ArrangeRegions_WhenRefused_ShowsTheReasonAndPutsTheRegionBack` in `DeskTests/ViewModels/RegionLevelActionsTests.cs`. Fails: no `ArrangeRegions` on the level.
+- [x] T200 [A7] GREEN: Add `Desktop/Map/RegionHandles.cs` and `ArrangeRegions` in `MapLevelViewModel.cs`.
+- [x] T201 [A7] REFACTOR: Re-run `DeskTests`.
+- [x] T202 [P] [A7] RED (UI): `RegionTests.DraggingARegion_MovesItsContentsAndWritesOnceOnRelease` in `UiTests/RegionTests.cs`. Fails: regions can't be dragged.
+- [x] T203 [A7] RED (UI): `RegionTests.DraggingTheAnchor_TurnsTheRegionAndKeepsTextUpright` in `UiTests/RegionTests.cs`. Fails: there's no anchor.
+- [x] T204 [P] [A7] RED (UI): `ReadOnlyTests.WhileReadOnly_RegionsHaveNoHandlesAndDontDrag` in `UiTests/ReadOnlyTests.cs`. Fails: fails once regions can be dragged; write it with the two above.
+- [x] T205 [A7] GREEN: Add `Resizing` and `Rotating` to the canvas's `PointerDrag`, and the handles and anchor, in `MapCanvas.Regions.cs` and `MapCanvas.Dragging.cs`. Redraw on screen only; call the level once, on release.
+  - *Note:* handles are in their own part, `MapCanvas.RegionHandles.cs`. Every drag shows a trial layout (`RegionTrial`) that the placements lay out again, so what is saved is what was drawn.
+- [x] T206 [A7] REFACTOR: Re-run `UiTests`.
+- [x] T207 [A7] RED (unit): `RegionCommandsTests.Arrange_KeepsFieldsLeftOut` in `CliTests/Commands/RegionCommandsTests.cs`. Fails: no `arrange`.
+- [x] T208 [A7] RED (unit): `RegionCommandsTests.Arrange_WithXAndNoY_FailsAsUsage` in `CliTests/Commands/RegionCommandsTests.cs`. Fails: no `arrange`.
+- [x] T209 [A7] GREEN: Add `arrange` to `RegionCommands.cs`: `--level`, `--x`, `--y`, `--rotation`, `--width`, `--height`, `--middle-width`, `--middle-height`, `--share`.
+  - *Note:* the options are in `ArrangementOptions.cs`. Giving `arrange` nothing to change is a usage failure too.
+- [x] T210 [A7] REFACTOR: Re-run `CliTests`.
 
 ## Phase 10: A8 — Surround one region with another (request 1.2.2, 2.3.2; flows surround-region; D6)
 
 **Goal:** onions: a hollow region holds one region in its middle, and they size, move and turn together. **Test on its own:** Core rule tests, `RegionDrop` tests, a UI drag into a middle, and `--middle-of`.
 
-- [ ] T211 [P] [A8] RED (unit): `RegionSurroundingTests.WhyRefused_ForASolidOuterOrATakenMiddle_GivesAReason` in `CoreTests/Systems/RegionSurroundingTests.cs`. Fails: no `WhyRefused`.
-- [ ] T212 [A8] RED (unit): `RegionSurroundingTests.WhyRefused_ForACircleOrANestedPair_GivesAReason` in `CoreTests/Systems/RegionSurroundingTests.cs`. Fails: no `WhyRefused`.
-- [ ] T213 [P] [A8] RED (unit): `SoftwareSystemRegionTests.SurroundRegion_GivesTheMiddleTheInnerOnesSizeAndClearsItsOwnPlace` in `CoreTests/Systems/SoftwareSystemRegionTests.cs`. Fails: no `SurroundRegion`.
-- [ ] T214 [A8] RED (unit): `SoftwareSystemRegionTests.SurroundRegion_TakenOut_GivesTheInnerOneTheSharedSizeOnEveryLevel` in `CoreTests/Systems/SoftwareSystemRegionTests.cs`. Fails: no `SurroundRegion`.
-- [ ] T215 [A8] RED (unit): `SoftwareSystemRegionTests.MoveToRegion_AHollowRegion_TakesWhatItSurroundsAlong` in `CoreTests/Systems/SoftwareSystemRegionTests.cs`. Fails: no `SurroundRegion` to set it up.
-- [ ] T216 [A8] RED (unit): `SoftwareSystemRegionTests.ArrangeRegions_GivingASurroundedRegionAPosition_TakesItOut` in `CoreTests/Systems/SoftwareSystemRegionTests.cs`. Fails: no `SurroundRegion` to set it up.
-- [ ] T217 [P] [A8] RED (unit): `OpenSystemApiRegionTests.SurroundCheckFor_ListsConnectionsToTheOuterOnesParent` in `CoreTests/ApiAdapters/OpenSystemApiRegionTests.cs`. Fails: no such read.
-- [ ] T218 [A8] RED (unit): `OpenSystemApiRegionTests.RegionTargetsFor_GivesAReasonOrNoneForEveryMiddle` in `CoreTests/ApiAdapters/OpenSystemApiRegionTests.cs`. Fails: middles aren't in the answer.
-- [ ] T219 [A8] RED (unit): `OpenSystemApiRegionTests.AddRegion_InAMiddle_IsOneChange` in `CoreTests/ApiAdapters/OpenSystemApiRegionTests.cs`. Fails: `surroundedById` is ignored.
-- [ ] T220 [A8] GREEN: Add `WhyRefused` to `RegionSurrounding.cs`; `SurroundRegion` to `SoftwareSystem.Regions.cs`; `SurroundRegion` and `SurroundCheckFor` to `IOpenSystem.cs`, `OpenSystemApi.Regions.cs` and the fake; `Core/Editing/Changes/SurroundRegionChange.cs`; `surroundedById` in `AddRegion`.
-- [ ] T221 [A8] REFACTOR: Re-run `CoreTests`.
-- [ ] T222 [P] [A8] RED (unit): `RegionDropTests.TargetOf_ARegionOverAnEmptyMiddle_IsThatMiddle` in `DeskTests/Map/RegionDropTests.cs`. Fails: middles aren't targets.
-- [ ] T223 [P] [A8] RED (unit): `RegionLevelActionsTests.DropInMiddle_ThatDropsAConnection_AsksFirst` in `DeskTests/ViewModels/RegionLevelActionsTests.cs`. Fails: no `DropInMiddle`.
-- [ ] T224 [P] [A8] RED (UI): `RegionTests.DroppingARegionInAMiddle_MakesTheirEdgesMeetAndMoveTogether` in `UiTests/RegionTests.cs`. Fails: middles aren't targets.
-- [ ] T225 [A8] RED (UI): `RegionTests.DraggingAnInnerLayerAway_LeavesTheOuterOneWhereItIs` in `UiTests/RegionTests.cs`. Fails: middles aren't targets.
-- [ ] T226 [A8] GREEN: Add the middle to `RegionDrop.cs`; `Surround` to `RegionMoves.cs`; `DropInMiddle` to `MapLevelViewModel.cs`; the middle's highlight and shared-edge drag in `MapCanvas.Regions.cs`. Adding on an empty middle puts the region in it.
-- [ ] T227 [A8] REFACTOR: Re-run `DeskTests` and `UiTests`.
-- [ ] T228 [A8] RED (unit): `RegionCommandsTests.Add_WithMiddleOf_PutsItInTheMiddle` in `CliTests/Commands/RegionCommandsTests.cs`. Fails: no `--middle-of`.
-- [ ] T229 [A8] RED (unit): `RegionCommandsTests.Add_WithMiddleOfAndParent_FailsAsUsage` in `CliTests/Commands/RegionCommandsTests.cs`. Fails: no `--middle-of`.
-- [ ] T230 [A8] RED (unit): `RegionCommandsTests.Arrange_ASurroundedRegionsPosition_ReportsItLeftTheMiddle` in `CliTests/Commands/RegionCommandsTests.cs`. Fails: nothing is reported.
-- [ ] T231 [A8] GREEN: Add `--middle-of` to `region add` in `RegionCommands.cs` (D8), and `surroundings` to `DroppedOutput.cs`.
-- [ ] T232 [A8] REFACTOR: Re-run `CliTests`.
+- [x] T211 [P] [A8] RED (unit): `RegionSurroundingTests.WhyRefused_ForASolidOuterOrATakenMiddle_GivesAReason` in `CoreTests/Systems/RegionSurroundingTests.cs`. Fails: no `WhyRefused`.
+- [x] T212 [A8] RED (unit): `RegionSurroundingTests.WhyRefused_ForACircleOrANestedPair_GivesAReason` in `CoreTests/Systems/RegionSurroundingTests.cs`. Fails: no `WhyRefused`.
+- [x] T213 [P] [A8] RED (unit): `SoftwareSystemRegionTests.SurroundRegion_GivesTheMiddleTheInnerOnesSizeAndClearsItsOwnPlace` in `CoreTests/Systems/SoftwareSystemRegionTests.cs`. Fails: no `SurroundRegion`.
+- [x] T214 [A8] RED (unit): `SoftwareSystemRegionTests.SurroundRegion_TakenOut_GivesTheInnerOneTheSharedSizeOnEveryLevel` in `CoreTests/Systems/SoftwareSystemRegionTests.cs`. Fails: no `SurroundRegion`.
+- [x] T215 [A8] RED (unit): `SoftwareSystemRegionTests.MoveToRegion_AHollowRegion_TakesWhatItSurroundsAlong` in `CoreTests/Systems/SoftwareSystemRegionTests.cs`. Fails: no `SurroundRegion` to set it up.
+- [x] T216 [A8] RED (unit): `SoftwareSystemRegionTests.ArrangeRegions_GivingASurroundedRegionAPosition_TakesItOut` in `CoreTests/Systems/SoftwareSystemRegionTests.cs`. Fails: no `SurroundRegion` to set it up.
+- [x] T217 [P] [A8] RED (unit): `OpenSystemApiRegionTests.SurroundCheckFor_ListsConnectionsToTheOuterOnesParent` in `CoreTests/ApiAdapters/OpenSystemApiRegionTests.cs`. Fails: no such read.
+- [x] T218 [A8] RED (unit): `OpenSystemApiRegionTests.RegionTargetsFor_GivesAReasonOrNoneForEveryMiddle` in `CoreTests/ApiAdapters/OpenSystemApiRegionTests.cs`. Fails: middles aren't in the answer.
+- [x] T219 [A8] RED (unit): `OpenSystemApiRegionTests.AddRegion_InAMiddle_IsOneChange` in `CoreTests/ApiAdapters/OpenSystemApiRegionTests.cs`. Fails: `surroundedById` is ignored.
+- [x] T220 [A8] GREEN: Add `WhyRefused` to `RegionSurrounding.cs`; `SurroundRegion` to `SoftwareSystem.Regions.cs`; `SurroundRegion` and `SurroundCheckFor` to `IOpenSystem.cs`, `OpenSystemApi.Regions.cs` and the fake; `Core/Editing/Changes/SurroundRegionChange.cs`; `surroundedById` in `AddRegion`.
+  - *Note:* the code is in `SoftwareSystem.RegionLayers.cs`.
+- [x] T221 [A8] REFACTOR: Re-run `CoreTests`.
+- [x] T222 [P] [A8] RED (unit): `RegionDropTests.TargetOf_ARegionOverAnEmptyMiddle_IsThatMiddle` in `DeskTests/Map/RegionDropTests.cs`. Fails: middles aren't targets.
+- [x] T223 [P] [A8] RED (unit): `RegionLevelActionsTests.DropInMiddle_ThatDropsAConnection_AsksFirst` in `DeskTests/ViewModels/RegionLevelActionsTests.cs`. Fails: no `DropInMiddle`.
+- [x] T224 [P] [A8] RED (UI): `RegionTests.DroppingARegionInAMiddle_MakesTheirEdgesMeetAndMoveTogether` in `UiTests/RegionTests.cs`. Fails: middles aren't targets.
+- [x] T225 [A8] RED (UI): `RegionTests.DraggingAnInnerLayerAway_LeavesTheOuterOneWhereItIs` in `UiTests/RegionTests.cs`. Fails: middles aren't targets.
+- [x] T226 [A8] GREEN: Add the middle to `RegionDrop.cs`; `Surround` to `RegionMoves.cs`; `DropInMiddle` to `MapLevelViewModel.cs`; the middle's highlight and shared-edge drag in `MapCanvas.Regions.cs`. Adding on an empty middle puts the region in it.
+- [x] T227 [A8] REFACTOR: Re-run `DeskTests` and `UiTests`.
+- [x] T228 [A8] RED (unit): `RegionCommandsTests.Add_WithMiddleOf_PutsItInTheMiddle` in `CliTests/Commands/RegionCommandsTests.cs`. Fails: no `--middle-of`.
+- [x] T229 [A8] RED (unit): `RegionCommandsTests.Add_WithMiddleOfAndParent_FailsAsUsage` in `CliTests/Commands/RegionCommandsTests.cs`. Fails: no `--middle-of`.
+- [x] T230 [A8] RED (unit): `RegionCommandsTests.Arrange_ASurroundedRegionsPosition_ReportsItLeftTheMiddle` in `CliTests/Commands/RegionCommandsTests.cs`. Fails: nothing is reported.
+- [x] T231 [A8] GREEN: Add `--middle-of` to `region add` in `RegionCommands.cs` (D8), and `surroundings` to `DroppedOutput.cs`.
+- [x] T232 [A8] REFACTOR: Re-run `CliTests`.
 
 ## Phase 11: A9 — Divide a region into sub-regions (request 5.3; flows divide-region; D7)
 
 **Goal:** **Add sub-region** makes a neat slice or segment that can be reordered, resized and shared equally. **Test on its own:** Core rule tests, UI tests of the menu and drags, and the commands.
 
-- [ ] T233 [P] [A9] RED (unit): `RegionDivisionTests.OrderOn_SortsByPlaceThenNumberThenId` in `CoreTests/Systems/RegionDivisionTests.cs`. Fails: only the number is sorted by so far, or nothing.
-- [ ] T234 [A9] RED (unit): `RegionDivisionTests.PlaceAfter_IsBetweenTheTwoNeighbors` in `CoreTests/Systems/RegionDivisionTests.cs`. Fails: no `PlaceAfter`.
-- [ ] T235 [A9] RED (unit): `RegionDivisionTests.EqualShares_AddUpToOne` in `CoreTests/Systems/RegionDivisionTests.cs`. Fails: no `EqualShares`.
-- [ ] T236 [P] [A9] RED (unit): `SoftwareSystemRegionTests.AddSubRegion_GoesLastWithNoShape` in `CoreTests/Systems/SoftwareSystemRegionTests.cs`. Fails: no `AddSubRegion`.
-- [ ] T237 [A9] RED (unit): `SoftwareSystemRegionTests.MakeSubRegion_ClearsItsShapeSizeAndSurrounding` in `CoreTests/Systems/SoftwareSystemRegionTests.cs`. Fails: no `MakeSubRegion`.
-- [ ] T238 [A9] RED (unit): `SoftwareSystemRegionTests.MakeSubRegion_WithNothingAroundIt_Throws` in `CoreTests/Systems/SoftwareSystemRegionTests.cs`. Fails: no `MakeSubRegion`.
-- [ ] T239 [A9] RED (unit): `SoftwareSystemRegionTests.MoveSubRegion_ChangesOnlyThatOneOnThatLevel` in `CoreTests/Systems/SoftwareSystemRegionTests.cs`. Fails: no `MoveSubRegion`.
-- [ ] T240 [A9] RED (unit): `SoftwareSystemRegionTests.MoveToRegion_ASubRegion_MakesItAnOrdinarySolidRectangle` in `CoreTests/Systems/SoftwareSystemRegionTests.cs`. Fails: no `AddSubRegion` to set it up.
-- [ ] T241 [P] [A9] RED (unit): `OpenSystemApiRegionTests.ShareRegionEqually_SharesBetweenTheOnesNamed` in `CoreTests/ApiAdapters/OpenSystemApiRegionTests.cs`. Fails: no such write.
-- [ ] T242 [A9] GREEN: Finish `RegionDivision.cs`; add `AddSubRegion`, `MakeSubRegion`, `MoveSubRegion` and `ShareEqually` to `SoftwareSystem.Regions.cs`; the four writes to `IOpenSystem.cs`, `OpenSystemApi.Regions.cs` and the fake; `AddSubRegionChange.cs`, `MakeSubRegionChange.cs`, `MoveSubRegionChange.cs` and `ShareRegionEquallyChange.cs` in `Core/Editing/Changes/`.
-- [ ] T243 [A9] REFACTOR: Re-run `CoreTests`.
-- [ ] T244 [P] [A9] RED (unit): `RegionDialogViewModelTests.ForAddSubRegion_AsksForNoShape` in `DeskTests/ViewModels/RegionDialogViewModelTests.cs`. Fails: no `ForAddSubRegion`.
-- [ ] T245 [P] [A9] RED (unit): `RegionMenuTests.RegionItems_OfferSubRegionItemsOnlyWhereTheyApply` in `DeskTests/ViewModels/RegionMenuTests.cs`. Fails: no such items.
-- [ ] T246 [P] [A9] RED (unit): `RegionDropTests.TargetOf_ASubRegionInsideItsRegion_IsANewOrder` in `DeskTests/Map/RegionDropTests.cs`. Fails: order isn't a target.
-- [ ] T247 [P] [A9] RED (UI): `RegionTests.AddSubRegion_AsksForItsDetailsAndFitsASegmentIntoTheBand` in `UiTests/RegionTests.cs`. Fails: no such menu item.
-- [ ] T248 [A9] RED (UI): `RegionTests.AddSubRegion_ThatDoesntFit_GrowsTheRegionWithoutSavingASize` in `UiTests/RegionTests.cs`. Fails: no such menu item.
-- [ ] T249 [A9] RED (UI): `RegionTests.DraggingASubRegion_ReordersInsideAndFreesOutside` in `UiTests/RegionTests.cs`. Fails: sub-regions can't be dragged.
-- [ ] T250 [A9] RED (UI): `RegionTests.DraggingABorder_ChangesBothShares` in `UiTests/RegionTests.cs`. Fails: borders can't be dragged.
-- [ ] T251 [A9] RED (UI): `RegionTests.MakeSubRegion_AndShareEqually_FromTheMenu` in `UiTests/RegionTests.cs`. Fails: no such menu items.
-- [ ] T252 [A9] GREEN: Add `ForAddSubRegion` to `RegionDialogViewModel.cs`; **Add sub-region**, **Make Sub-region** and **Share Equally** to `RegionMenu.cs`; `MoveSubRegion` to `MapLevelViewModel.cs`; the new order to `RegionDrop.cs`; border and reorder drags in `MapCanvas.Regions.cs`.
-- [ ] T253 [A9] REFACTOR: Re-run `DeskTests` and `UiTests`.
-- [ ] T254 [A9] RED (unit): `RegionCommandsTests.Add_WithSubRegion_PrintsItsOrder` in `CliTests/Commands/RegionCommandsTests.cs`. Fails: no `--sub-region`.
-- [ ] T255 [A9] RED (unit): `RegionCommandsTests.Add_WithSubRegionAndShape_FailsAsUsage` in `CliTests/Commands/RegionCommandsTests.cs`. Fails: no `--sub-region`.
-- [ ] T256 [A9] RED (unit): `RegionCommandsTests.Arrange_WithAfter_Reorders` in `CliTests/Commands/RegionCommandsTests.cs`. Fails: no `--after`.
-- [ ] T257 [A9] RED (unit): `RegionCommandsTests.ShareEqually_PrintsTheRegion` in `CliTests/Commands/RegionCommandsTests.cs`. Fails: no such verb.
-- [ ] T258 [A9] GREEN: Add `--sub-region` to `region add`, `--after` to `arrange` and the `share-equally` verb in `RegionCommands.cs` (D8).
-- [ ] T259 [A9] REFACTOR: Re-run `CliTests`.
+- [x] T233 [P] [A9] RED (unit): `RegionDivisionTests.OrderOn_SortsByPlaceThenNumberThenId` in `CoreTests/Systems/RegionDivisionTests.cs`. Fails: only the number is sorted by so far, or nothing.
+- [x] T234 [A9] RED (unit): `RegionDivisionTests.PlaceAfter_IsBetweenTheTwoNeighbors` in `CoreTests/Systems/RegionDivisionTests.cs`. Fails: no `PlaceAfter`.
+- [x] T235 [A9] RED (unit): `RegionDivisionTests.EqualShares_AddUpToOne` in `CoreTests/Systems/RegionDivisionTests.cs`. Fails: no `EqualShares`.
+- [x] T236 [P] [A9] RED (unit): `SoftwareSystemRegionTests.AddSubRegion_GoesLastWithNoShape` in `CoreTests/Systems/SoftwareSystemRegionTests.cs`. Fails: no `AddSubRegion`.
+- [x] T237 [A9] RED (unit): `SoftwareSystemRegionTests.MakeSubRegion_ClearsItsShapeSizeAndSurrounding` in `CoreTests/Systems/SoftwareSystemRegionTests.cs`. Fails: no `MakeSubRegion`.
+- [x] T238 [A9] RED (unit): `SoftwareSystemRegionTests.MakeSubRegion_WithNothingAroundIt_Throws` in `CoreTests/Systems/SoftwareSystemRegionTests.cs`. Fails: no `MakeSubRegion`.
+- [x] T239 [A9] RED (unit): `SoftwareSystemRegionTests.MoveSubRegion_ChangesOnlyThatOneOnThatLevel` in `CoreTests/Systems/SoftwareSystemRegionTests.cs`. Fails: no `MoveSubRegion`.
+- [x] T240 [A9] RED (unit): `SoftwareSystemRegionTests.MoveToRegion_ASubRegion_MakesItAnOrdinarySolidRectangle` in `CoreTests/Systems/SoftwareSystemRegionTests.cs`. Fails: no `AddSubRegion` to set it up.
+- [x] T241 [P] [A9] RED (unit): `OpenSystemApiRegionTests.ShareRegionEqually_SharesBetweenTheOnesNamed` in `CoreTests/ApiAdapters/OpenSystemApiRegionTests.cs`. Fails: no such write.
+- [x] T242 [A9] GREEN: Finish `RegionDivision.cs`; add `AddSubRegion`, `MakeSubRegion`, `MoveSubRegion` and `ShareEqually` to `SoftwareSystem.Regions.cs`; the four writes to `IOpenSystem.cs`, `OpenSystemApi.Regions.cs` and the fake; `AddSubRegionChange.cs`, `MakeSubRegionChange.cs`, `MoveSubRegionChange.cs` and `ShareRegionEquallyChange.cs` in `Core/Editing/Changes/`.
+  - *Note:* the code is in `SoftwareSystem.SubRegions.cs`. A sub-region with no saved place counts as being at its number, so a move only has to save one place.
+- [x] T243 [A9] REFACTOR: Re-run `CoreTests`.
+- [x] T244 [P] [A9] RED (unit): `RegionDialogViewModelTests.ForAddSubRegion_AsksForNoShape` in `DeskTests/ViewModels/RegionDialogViewModelTests.cs`. Fails: no `ForAddSubRegion`.
+- [x] T245 [P] [A9] RED (unit): `RegionMenuTests.RegionItems_OfferSubRegionItemsOnlyWhereTheyApply` in `DeskTests/ViewModels/RegionMenuTests.cs`. Fails: no such items.
+- [x] T246 [P] [A9] RED (unit): `RegionDropTests.TargetOf_ASubRegionInsideItsRegion_IsANewOrder` in `DeskTests/Map/RegionDropTests.cs`. Fails: order isn't a target.
+- [x] T247 [P] [A9] RED (UI): `RegionTests.AddSubRegion_AsksForItsDetailsAndFitsASegmentIntoTheBand` in `UiTests/RegionTests.cs`. Fails: no such menu item.
+- [x] T248 [A9] RED (UI): `RegionTests.AddSubRegion_ThatDoesntFit_GrowsTheRegionWithoutSavingASize` in `UiTests/RegionTests.cs`. Fails: no such menu item.
+- [x] T249 [A9] RED (UI): `RegionTests.DraggingASubRegion_ReordersInsideAndFreesOutside` in `UiTests/RegionTests.cs`. Fails: sub-regions can't be dragged.
+- [x] T250 [A9] RED (UI): `RegionTests.DraggingABorder_ChangesBothShares` in `UiTests/RegionTests.cs`. Fails: borders can't be dragged.
+- [x] T251 [A9] RED (UI): `RegionTests.MakeSubRegion_AndShareEqually_FromTheMenu` in `UiTests/RegionTests.cs`. Fails: no such menu items.
+- [x] T252 [A9] GREEN: Add `ForAddSubRegion` to `RegionDialogViewModel.cs`; **Add sub-region**, **Make Sub-region** and **Share Equally** to `RegionMenu.cs`; `MoveSubRegion` to `MapLevelViewModel.cs`; the new order to `RegionDrop.cs`; border and reorder drags in `MapCanvas.Regions.cs`.
+- [x] T253 [A9] REFACTOR: Re-run `DeskTests` and `UiTests`.
+- [x] T254 [A9] RED (unit): `RegionCommandsTests.Add_WithSubRegion_PrintsItsOrder` in `CliTests/Commands/RegionCommandsTests.cs`. Fails: no `--sub-region`.
+- [x] T255 [A9] RED (unit): `RegionCommandsTests.Add_WithSubRegionAndShape_FailsAsUsage` in `CliTests/Commands/RegionCommandsTests.cs`. Fails: no `--sub-region`.
+- [x] T256 [A9] RED (unit): `RegionCommandsTests.Arrange_WithAfter_Reorders` in `CliTests/Commands/RegionCommandsTests.cs`. Fails: no `--after`.
+- [x] T257 [A9] RED (unit): `RegionCommandsTests.ShareEqually_PrintsTheRegion` in `CliTests/Commands/RegionCommandsTests.cs`. Fails: no such verb.
+- [x] T258 [A9] GREEN: Add `--sub-region` to `region add`, `--after` to `arrange` and the `share-equally` verb in `RegionCommands.cs` (D8).
+  - *Note:* a sub-region's home level is now always in its `levels`, so its order prints before it is arranged there.
+- [x] T259 [A9] REFACTOR: Re-run `CliTests`.
 
 ## Phase 12: A10 — Edit, rename, color and remove a region (request 7, 11; flows edit-remove-region, set-color, change-region)
 
 **Goal:** every detail can be changed, and removing never removes a node. **Test on its own:** Core rule tests, dialog tests, UI tests, and `region edit` / `remove`.
 
-- [ ] T260 [P] [A10] RED (unit): `SoftwareSystemRegionTests.EditRegion_WithANewId_KeepsPlacementsNestingMiddlesAndConnections` in `CoreTests/Systems/SoftwareSystemRegionTests.cs`. Fails: no `EditRegion`.
-- [ ] T261 [A10] RED (unit): `SoftwareSystemRegionTests.EditRegion_MadeSolid_LetsGoOfWhatItSurrounds` in `CoreTests/Systems/SoftwareSystemRegionTests.cs`. Fails: no `EditRegion`.
-- [ ] T262 [A10] RED (unit): `SoftwareSystemRegionTests.RemoveRegion_RemovesNestedRegionsAndGivesTheirNodesToTheRegionAround` in `CoreTests/Systems/SoftwareSystemRegionTests.cs`. Fails: no `RemoveRegion`.
-- [ ] T263 [A10] RED (unit): `SoftwareSystemRegionTests.RemoveRegion_AMiddleLayer_MakesTheOuterSurroundTheInner` in `CoreTests/Systems/SoftwareSystemRegionTests.cs`. Fails: no `RemoveRegion`.
-- [ ] T264 [P] [A10] RED (unit): `OpenSystemApiRegionTests.RegionRemovalCheckFor_ListsNestedRegionsAndConnections` in `CoreTests/ApiAdapters/OpenSystemApiRegionTests.cs`. Fails: no such read.
-- [ ] T265 [P] [A10] RED (unit): `RemoveItemsChangeTests.ApplyTo_WithRegions_RemovesThemInOneChange` in `CoreTests/Editing/Changes/RemoveItemsChangeTests.cs`. Fails: regions aren't taken.
-- [ ] T266 [A10] GREEN: Add `EditRegion` and `RemoveRegion` to `SoftwareSystem.Regions.cs`; `EditRegion`, `SetRegionColor`, `RemoveRegion` and `RegionRemovalCheckFor` to `IOpenSystem.cs`, `OpenSystemApi.Regions.cs` and the fake; `EditRegionChange.cs` and `RemoveRegionChange.cs`; regions in `RemoveItemsChange.cs`.
-- [ ] T267 [A10] REFACTOR: Re-run `CoreTests`.
-- [ ] T268 [P] [A10] RED (unit): `RegionDialogViewModelTests.ForEdit_ASubRegion_HasNoShapeChoice` in `DeskTests/ViewModels/RegionDialogViewModelTests.cs`. Fails: no `ForEdit`.
-- [ ] T269 [P] [A10] RED (unit): `RenameRegionDialogViewModelTests.Accept_ChangesOnlyTheIdAndName` in `DeskTests/ViewModels/RenameRegionDialogViewModelTests.cs`. Fails: no such dialog.
-- [ ] T270 [P] [A10] RED (unit): `RegionColorDialogViewModelTests.Accept_SetsOnlyTheColor` in `DeskTests/ViewModels/RegionColorDialogViewModelTests.cs`. Fails: no such dialog.
-- [ ] T271 [P] [A10] RED (unit): `RegionLevelActionsTests.RemoveSelected_WithNestedRegions_AsksWithAList` in `DeskTests/ViewModels/RegionLevelActionsTests.cs`. Fails: regions can't be removed.
-- [ ] T272 [A10] RED (unit): `RegionLevelActionsTests.RemoveSelected_WithNoneNested_DoesntAsk` in `DeskTests/ViewModels/RegionLevelActionsTests.cs`. Fails: regions can't be removed.
-- [ ] T273 [P] [A10] RED (UI): `RegionTests.EditRenameAndColor_FromTheMenu_ChangeTheRegion` in `UiTests/RegionTests.cs`. Fails: no such menu items.
-- [ ] T274 [A10] RED (UI): `RegionTests.Delete_RemovesTheRegionAndKeepsItsNodes` in `UiTests/RegionTests.cs`. Fails: Delete ignores regions.
-- [ ] T275 [A10] GREEN: Add `ForEdit` to `RegionDialogViewModel.cs`; `RenameRegionDialogViewModel.cs`, `RegionColorDialogViewModel.cs`, `Views/RegionColorDialog.axaml(.cs)`; Edit…, Rename…, Color… and Remove in `RegionMenu.cs`; region removal in `MapLevelViewModel.cs`.
-- [ ] T276 [A10] REFACTOR: Re-run `DeskTests` and `UiTests`.
-- [ ] T277 [A10] RED (unit): `RegionCommandsTests.Edit_WithParentSubRegionOrMiddleOf_SavesAllOrNothing` in `CliTests/Commands/RegionCommandsTests.cs`. Fails: no `edit`.
-- [ ] T278 [A10] RED (unit): `RegionCommandsTests.Edit_MadeSolid_ReportsTheSurroundingThatEnded` in `CliTests/Commands/RegionCommandsTests.cs`. Fails: no `edit`.
-- [ ] T279 [A10] RED (unit): `RegionCommandsTests.Remove_ReportsRemovedRegionsAndLinksWithoutAsking` in `CliTests/Commands/RegionCommandsTests.cs`. Fails: no `remove`.
-- [ ] T280 [A10] GREEN: Add `edit` (`--new-id`, `--name`, `--description`, `--shape`, `--hollow`, `--color`, `--parent`, `--sub-region`, `--middle-of`) and `remove` to `RegionCommands.cs`.
-- [ ] T281 [A10] REFACTOR: Re-run `CliTests`.
+- [x] T260 [P] [A10] RED (unit): `SoftwareSystemRegionTests.EditRegion_WithANewId_KeepsPlacementsNestingMiddlesAndConnections` in `CoreTests/Systems/SoftwareSystemRegionTests.cs`. Fails: no `EditRegion`.
+- [x] T261 [A10] RED (unit): `SoftwareSystemRegionTests.EditRegion_MadeSolid_LetsGoOfWhatItSurrounds` in `CoreTests/Systems/SoftwareSystemRegionTests.cs`. Fails: no `EditRegion`.
+- [x] T262 [A10] RED (unit): `SoftwareSystemRegionTests.RemoveRegion_RemovesNestedRegionsAndGivesTheirNodesToTheRegionAround` in `CoreTests/Systems/SoftwareSystemRegionTests.cs`. Fails: no `RemoveRegion`.
+- [x] T263 [A10] RED (unit): `SoftwareSystemRegionTests.RemoveRegion_AMiddleLayer_MakesTheOuterSurroundTheInner` in `CoreTests/Systems/SoftwareSystemRegionTests.cs`. Fails: no `RemoveRegion`.
+- [x] T264 [P] [A10] RED (unit): `OpenSystemApiRegionTests.RegionRemovalCheckFor_ListsNestedRegionsAndConnections` in `CoreTests/ApiAdapters/OpenSystemApiRegionTests.cs`. Fails: no such read.
+- [x] T265 [P] [A10] RED (unit): `RemoveItemsChangeTests.ApplyTo_WithRegions_RemovesThemInOneChange` in `CoreTests/Editing/Changes/RemoveItemsChangeTests.cs`. Fails: regions aren't taken.
+- [x] T266 [A10] GREEN: Add `EditRegion` and `RemoveRegion` to `SoftwareSystem.Regions.cs`; `EditRegion`, `SetRegionColor`, `RemoveRegion` and `RegionRemovalCheckFor` to `IOpenSystem.cs`, `OpenSystemApi.Regions.cs` and the fake; `EditRegionChange.cs` and `RemoveRegionChange.cs`; regions in `RemoveItemsChange.cs`.
+  - *Note:* the rules are in `SoftwareSystem.RegionEdits.cs`, with `RegionRemoval.cs` for what goes along. Levels inside a removed region are dropped, and what was last changed there moves to that region's home level.
+- [x] T267 [A10] REFACTOR: Re-run `CoreTests`.
+- [x] T268 [P] [A10] RED (unit): `RegionDialogViewModelTests.ForEdit_ASubRegion_HasNoShapeChoice` in `DeskTests/ViewModels/RegionDialogViewModelTests.cs`. Fails: no `ForEdit`.
+- [x] T269 [P] [A10] RED (unit): `RenameRegionDialogViewModelTests.Accept_ChangesOnlyTheIdAndName` in `DeskTests/ViewModels/RenameRegionDialogViewModelTests.cs`. Fails: no such dialog.
+- [x] T270 [P] [A10] RED (unit): `RegionColorDialogViewModelTests.Accept_SetsOnlyTheColor` in `DeskTests/ViewModels/RegionColorDialogViewModelTests.cs`. Fails: no such dialog.
+- [x] T271 [P] [A10] RED (unit): `RegionLevelActionsTests.RemoveSelected_WithNestedRegions_AsksWithAList` in `DeskTests/ViewModels/RegionLevelActionsTests.cs`. Fails: regions can't be removed.
+- [x] T272 [A10] RED (unit): `RegionLevelActionsTests.RemoveSelected_WithNoneNested_DoesntAsk` in `DeskTests/ViewModels/RegionLevelActionsTests.cs`. Fails: regions can't be removed.
+- [x] T273 [P] [A10] RED (UI): `RegionTests.EditRenameAndColor_FromTheMenu_ChangeTheRegion` in `UiTests/RegionTests.cs`. Fails: no such menu items.
+- [x] T274 [A10] RED (UI): `RegionTests.Delete_RemovesTheRegionAndKeepsItsNodes` in `UiTests/RegionTests.cs`. Fails: Delete ignores regions.
+- [x] T275 [A10] GREEN: Add `ForEdit` to `RegionDialogViewModel.cs`; `RenameRegionDialogViewModel.cs`, `RegionColorDialogViewModel.cs`, `Views/RegionColorDialog.axaml(.cs)`; Edit…, Rename…, Color… and Remove in `RegionMenu.cs`; region removal in `MapLevelViewModel.cs`.
+- [x] T276 [A10] REFACTOR: Re-run `DeskTests` and `UiTests`.
+- [x] T277 [A10] RED (unit): `RegionCommandsTests.Edit_WithParentSubRegionOrMiddleOf_SavesAllOrNothing` in `CliTests/Commands/RegionCommandsTests.cs`. Fails: no `edit`.
+- [x] T278 [A10] RED (unit): `RegionCommandsTests.Edit_MadeSolid_ReportsTheSurroundingThatEnded` in `CliTests/Commands/RegionCommandsTests.cs`. Fails: no `edit`.
+- [x] T279 [A10] RED (unit): `RegionCommandsTests.Remove_ReportsRemovedRegionsAndLinksWithoutAsking` in `CliTests/Commands/RegionCommandsTests.cs`. Fails: no `remove`.
+- [x] T280 [A10] GREEN: Add `edit` (`--new-id`, `--name`, `--description`, `--shape`, `--hollow`, `--color`, `--parent`, `--sub-region`, `--middle-of`) and `remove` to `RegionCommands.cs`.
+- [x] T281 [A10] REFACTOR: Re-run `CliTests`.
 
 ## Phase 13: A11 — Collapse and expand a region (request 10; flow collapse-expand)
 
 **Goal:** a closed region ends its nodes' lines as "depends on", in that window only. **Test on its own:** map builder tests, layout tests and a UI test.
 
-- [ ] T282 [A11] RED (unit): `CodeMapBuilderRegionTests.Build_ALineIntoAClosedRegion_EndsAtItAsDependsOnEvenInALoop` in `CoreTests/CodeMaps/CodeMapBuilderRegionTests.cs`. Fails: `RollUpFor` doesn't know regions.
-- [ ] T283 [A11] RED (unit): `CodeMapBuilderRegionTests.Build_AClosedRegionsLineAndOneMadeByHand_AreOneLineWithABreakdown` in `CoreTests/CodeMaps/CodeMapBuilderRegionTests.cs`. Fails: `RollUpFor` doesn't know regions.
-- [ ] T284 [A11] GREEN: Add `InClosedRegion` to `RegionPlacer.cs`, end lines there in `CodeMapBuilder.cs`, and make `IntegrationCatalog.RollUpFor` answer "depends on" when either end is a region.
-- [ ] T285 [A11] REFACTOR: Re-run `CoreTests`.
-- [ ] T286 [P] [A11] RED (unit): `OnionLayoutTests.ShownSizes_WithAClosedInnerLayer_PullsInTheInnerEdgeAndKeepsTheOuter` in `DeskTests/Map/OnionLayoutTests.cs`. Fails: no `ShownSizes`.
-- [ ] T287 [P] [A11] RED (unit): `RegionLayoutTests.FittedSize_OfAClosedHollowRegion_IsAThinBandWithItsName` in `DeskTests/Map/RegionLayoutTests.cs`. Fails: closed regions aren't handled.
-- [ ] T288 [P] [A11] RED (unit): `RegionSlicerTests.SlicesOf_AClosedSubRegion_IsOnlyAsBigAsItsName` in `DeskTests/Map/RegionSlicerTests.cs`. Fails: closed regions aren't handled.
-- [ ] T289 [P] [A11] RED (UI): `ExpandTests.CollapsingARegion_HidesItsNodesInThatWindowOnly` in `UiTests/ExpandTests.cs`. Fails: regions have no toggle.
-- [ ] T290 [A11] GREEN: Add `ShownSizes` to `OnionLayout.cs` and closed sizes to `RegionLayout.cs` and `RegionSlicer.cs`; treat a region as open unless it's in the level's `Collapsed` set in `MapLevelViewModel.cs`; draw the toggle in `MapCanvas.Regions.cs`.
-- [ ] T291 [A11] REFACTOR: Re-run `DeskTests` and `UiTests`.
+- [x] T282 [A11] RED (unit): `CodeMapBuilderRegionTests.Build_ALineIntoAClosedRegion_EndsAtItAsDependsOnEvenInALoop` in `CoreTests/CodeMaps/CodeMapBuilderRegionTests.cs`. Fails: `RollUpFor` doesn't know regions.
+- [x] T283 [A11] RED (unit): `CodeMapBuilderRegionTests.Build_AClosedRegionsLineAndOneMadeByHand_AreOneLineWithABreakdown` in `CoreTests/CodeMaps/CodeMapBuilderRegionTests.cs`. Fails: `RollUpFor` doesn't know regions.
+- [x] T284 [A11] GREEN: Add `InClosedRegion` to `RegionPlacer.cs`, end lines there in `CodeMapBuilder.cs`, and make `IntegrationCatalog.RollUpFor` answer "depends on" when either end is a region.
+- [x] T285 [A11] REFACTOR: Re-run `CoreTests`.
+- [x] T286 [P] [A11] RED (unit): `OnionLayoutTests.ShownSizes_WithAClosedInnerLayer_PullsInTheInnerEdgeAndKeepsTheOuter` in `DeskTests/Map/OnionLayoutTests.cs`. Fails: no `ShownSizes`.
+- [x] T287 [P] [A11] RED (unit): `RegionLayoutTests.FittedSize_OfAClosedHollowRegion_IsAThinBandWithItsName` in `DeskTests/Map/RegionLayoutTests.cs`. Fails: closed regions aren't handled.
+- [x] T288 [P] [A11] RED (unit): `RegionSlicerTests.SlicesOf_AClosedSubRegion_IsOnlyAsBigAsItsName` in `DeskTests/Map/RegionSlicerTests.cs`. Fails: closed regions aren't handled.
+- [x] T289 [P] [A11] RED (UI): `ExpandTests.CollapsingARegion_HidesItsNodesInThatWindowOnly` in `UiTests/ExpandTests.cs`. Fails: regions have no toggle.
+- [x] T290 [A11] GREEN: Add `ShownSizes` to `OnionLayout.cs` and closed sizes to `RegionLayout.cs` and `RegionSlicer.cs`; treat a region as open unless it's in the level's `Collapsed` set in `MapLevelViewModel.cs`; draw the toggle in `MapCanvas.Regions.cs`.
+  - Note: `OnionLayout.ShownSizes` wasn't needed. `SizeLayers` already pulls the inner edge in, and `RegionSpots` remembers an outer layer's size when it was never saved. So the T286 and T288 tests are in `RegionLayoutTests.cs`, with one more in `BoxPlacementsTests.cs`. A closed region's edges, and borders next to a closed sub-region, can't be dragged.
+- [x] T291 [A11] REFACTOR: Re-run `DeskTests` and `UiTests`.
 
 ## Phase 14: A12 — Open a region as its own level (request 2.5; flow open-region)
 
 **Goal:** double-click, new tab and new window show only what's in the region. **Test on its own:** builder, level and navigation tests, and a UI test.
 
-- [ ] T292 [A12] RED (unit): `CodeMapBuilderRegionTests.BuildRegionLevel_ShowsAllItsNodesAndNestedRegionsButNotWhatItSurrounds` in `CoreTests/CodeMaps/CodeMapBuilderRegionTests.cs`. Fails: no region scope.
-- [ ] T293 [A12] GREEN: Add `BuildRegionLevel` to `CodeMapBuilder.cs` and the region scope to `CodeMapMapper.cs`.
-- [ ] T294 [A12] REFACTOR: Re-run `CoreTests`.
-- [ ] T295 [A12] Pure refactor: move today's component, build unit and external system menu items into `Desktop/ViewModels/NodeMenus.cs`, used by `SystemLevelViewModel.cs`, `ComponentLevelViewModel.cs` and `WorldLevelViewModel.cs`. Re-run `DeskTests` and `UiTests`; nothing may change.
-- [ ] T296 [P] [A12] RED (unit): `RegionLevelViewModelTests.Boxes_AreTheRegionsContentsWithEachKindsOwnMenu` in `DeskTests/ViewModels/RegionLevelViewModelTests.cs`. Fails: no `RegionLevelViewModel`.
-- [ ] T297 [A12] RED (unit): `RegionLevelViewModelTests.Breadcrumbs_AreWorldSystemEachRegionAroundItThenItself` in `DeskTests/ViewModels/RegionLevelViewModelTests.cs`. Fails: no `RegionLevelViewModel`.
-- [ ] T298 [P] [A12] RED (unit): `MapPlaceTests.Above_ARegion_IsTheSystemLevelWhenTheViewIsOff` in `DeskTests/ViewModels/MapPlaceTests.cs`. Fails: no `ForRegion`.
-- [ ] T299 [P] [A12] RED (unit): `SystemMapViewModelTests.TurningTheViewOffOrRemovingTheRegion_MovesItsTabsUp` in `DeskTests/ViewModels/SystemMapViewModelTests.cs`. Fails: tabs can't show regions.
-- [ ] T300 [P] [A12] RED (UI): `DrillDownTests.DoubleClickingARegion_OpensIt` in `UiTests/DrillDownTests.cs`. Fails: regions don't open.
-- [ ] T301 [A12] GREEN: Add `Desktop/ViewModels/RegionLevelViewModel.cs`; `ForRegion` and `Above` in `MapPlace.cs` and `MapPlaceKind.cs`; `LevelFor` in `SystemMapViewModel.cs`, and moving tabs up when the view goes off or the region is gone.
-- [ ] T302 [A12] REFACTOR: Re-run `DeskTests` and `UiTests`.
-- [ ] T303 [A12] RED (unit): `MapCommandsTests.Show_WithARegionScope_PrintsWhatsInIt` in `CliTests/Commands/MapCommandsTests.cs`. Fails: `region:<id>` has no map yet.
-- [ ] T304 [A12] GREEN: Pass the region scope through `Cli/Commands/MapCommands.cs`.
-- [ ] T305 [A12] REFACTOR: Re-run `CliTests`.
+- [x] T292 [A12] RED (unit): `CodeMapBuilderRegionTests.BuildRegionLevel_ShowsAllItsNodesAndNestedRegionsButNotWhatItSurrounds` in `CoreTests/CodeMaps/CodeMapBuilderRegionTests.cs`. Fails: no region scope.
+- [x] T293 [A12] GREEN: Add `BuildRegionLevel` to `CodeMapBuilder.cs` and the region scope to `CodeMapMapper.cs`.
+  - Note: `BuildRegionLevel` is in a new `CodeMapBuilder.Regions.cs`, since the builder's own file is long. `CodeMapMapper` needed nothing: it already maps a region's box as a scope. The map's path names each region around the opened one, for the breadcrumbs.
+- [x] T294 [A12] REFACTOR: Re-run `CoreTests`.
+- [x] T295 [A12] Pure refactor: move today's component, build unit and external system menu items into `Desktop/ViewModels/NodeMenus.cs`, used by `SystemLevelViewModel.cs`, `ComponentLevelViewModel.cs` and `WorldLevelViewModel.cs`. Re-run `DeskTests` and `UiTests`; nothing may change.
+- [x] T296 [P] [A12] RED (unit): `RegionLevelViewModelTests.Boxes_AreTheRegionsContentsWithEachKindsOwnMenu` in `DeskTests/ViewModels/RegionLevelViewModelTests.cs`. Fails: no `RegionLevelViewModel`.
+- [x] T297 [A12] RED (unit): `RegionLevelViewModelTests.Breadcrumbs_AreWorldSystemEachRegionAroundItThenItself` in `DeskTests/ViewModels/RegionLevelViewModelTests.cs`. Fails: no `RegionLevelViewModel`.
+- [x] T298 [P] [A12] RED (unit): `MapPlaceTests.Above_ARegion_IsTheSystemLevelWhenTheViewIsOff` in `DeskTests/ViewModels/MapPlaceTests.cs`. Fails: no `ForRegion`.
+- [x] T299 [P] [A12] RED (unit): `SystemMapViewModelTests.TurningTheViewOffOrRemovingTheRegion_MovesItsTabsUp` in `DeskTests/ViewModels/SystemMapViewModelTests.cs`. Fails: tabs can't show regions.
+- [x] T300 [P] [A12] RED (UI): `DrillDownTests.DoubleClickingARegion_OpensIt` in `UiTests/DrillDownTests.cs`. Fails: regions don't open.
+- [x] T301 [A12] GREEN: Add `Desktop/ViewModels/RegionLevelViewModel.cs`; `ForRegion` and `Above` in `MapPlace.cs` and `MapPlaceKind.cs`; `LevelFor` in `SystemMapViewModel.cs`, and moving tabs up when the view goes off or the region is gone.
+  - Note: `RegionLevelViewModel` extends `CodeLevelViewModel` instead of `MapLevelViewModel`, since it reads, opens and expands boxes the same way. `MapPlace.ForCode` gives a region's place for a region's box, so every caller that has a box gets it right. Removing an opened region moves its tabs to the region around it, or the system's level. A new region, or something dropped on empty space, goes in the opened region. New links by hand between build units or external systems are still drawn on their own levels.
+- [x] T302 [A12] REFACTOR: Re-run `DeskTests` and `UiTests`.
+- [x] T303 [A12] RED (unit): `MapCommandsTests.Show_WithARegionScope_PrintsWhatsInIt` in `CliTests/Commands/MapCommandsTests.cs`. Fails: `region:<id>` has no map yet.
+  - Note: A guard test: `region:<id>` was already read as a scope (A10), so T304 needed no code.
+- [x] T304 [A12] GREEN: Pass the region scope through `Cli/Commands/MapCommands.cs`.
+- [x] T305 [A12] REFACTOR: Re-run `CliTests`.
 
 ## Phase 15: A13 — Change regions in a plan (request 13; flows plan-region-changes, plan-changes; D2, D7)
 
 **Goal:** with a plan open every region write goes into the plan, shows in its colors and can be reverted; reordering is saved but isn't a change. **Test on its own:** Core planning tests, a plan file round trip, UI tests of colors and the change list, and `region revert`.
 
-- [ ] T306 [P] [A13] RED (unit): `OpenSystemApiRegionPlanTests.EveryRegionWrite_UnderAPlan_ChangesThePlanAndNotTheActualState` in `CoreTests/ApiAdapters/OpenSystemApiRegionPlanTests.cs`. Fails: region writes throw under a plan.
-- [ ] T307 [P] [A13] RED (unit): `OverlayMergeTests.Merge_AddsRegionsBeforeTheirPlacements` in `CoreTests/Planning/OverlayMergeTests.cs`. Fails: no region entries.
-- [ ] T308 [A13] RED (unit): `OverlayMergeTests.Merge_AChangeToARegionOrNodeThatsGone_IsFlaggedAndLeftOut` in `CoreTests/Planning/OverlayMergeTests.cs`. Fails: no region entries.
-- [ ] T309 [P] [A13] RED (unit): `PlannedSystemTests.StatusOf_ARegionANodeIsPlacedIn_IsModifiedAndTheNodeIsnt` in `CoreTests/Planning/PlannedSystemTests.cs`. Fails: no region entries.
-- [ ] T310 [A13] RED (unit): `PlannedSystemTests.StatusOf_BothRegions_AreModifiedWhenOneGoesInTheOthersMiddle` in `CoreTests/Planning/PlannedSystemTests.cs`. Fails: no region entries.
-- [ ] T311 [A13] RED (unit): `PlannedSystemTests.ChangedPlaces_LeavesOutASubRegionThatWasOnlyReordered` in `CoreTests/Planning/PlannedSystemTests.cs`. Fails: no region entries (D7).
-- [ ] T312 [P] [A13] RED (unit): `PlanEditorTests.Revert_ASubRegion_KeepsItsNewPlace` in `CoreTests/Planning/PlanEditorTests.cs`. Fails: no region entries (D7).
-- [ ] T313 [A13] RED (unit): `PlanEditorTests.EditRegion_WithANewId_CarriesItsPlacementEntries` in `CoreTests/Planning/PlanEditorTests.cs`. Fails: no region entries.
-- [ ] T314 [P] [A13] RED (unit): `PlanChangeTreeTests.Build_ListsPlacementsUnderTheirRegion` in `CoreTests/Planning/PlanChangeTreeTests.cs`. Fails: no region entries.
-- [ ] T315 [P] [A13] RED (integration): `JsonSystemFolderStorePlanTests.SaveThenLoad_KeepsRegionAndPlacementEntries` in `CoreIT/Storage/JsonSystemFolderStorePlanTests.cs`. Fails: plan files can't hold them.
-- [ ] T316 [A13] GREEN: Add `Core/Planning/Entries/RegionEntry.cs` (details, `hollow`, `parent`, `middle`, `subRegionNumber`, `arrangement.<part>.<level>`) and `RegionPlacementEntry.cs`; `ForRegion` and `ForRegionPlacement` in `PlanItemRef.cs`; field names in `PlanFields.cs`; the kinds in `PlanEntry.cs`, `PlanItemNames.cs` and `Core/Storage/PlanItemFileDocument.cs` and `PlanFiles.cs`.
-- [ ] T317 [A13] GREEN: Handle them in `OverlayMerge.cs` (placements last), `PlanEditor.cs`, `PlannedSystem.cs` (both regions of a middle modified; a place alone is no change), `PlanChangeTree.cs` and `ApiAdapters/PlanMapper.cs` (with each region's level); send every region write through `SetPlanEntryChange` as one step in `OpenSystemApi.Regions.cs`, and drop the A2 refusal.
-- [ ] T318 [A13] REFACTOR: Keep the "not a change" fields in one named list. Re-run `CoreTests` and `CoreIT`.
-- [ ] T319 [P] [A13] RED (unit): `PlanChangesViewModelTests.PickingARegionChange_TurnsTheViewOnAndGoesToIt` in `DeskTests/ViewModels/PlanChangesViewModelTests.cs`. Fails: `JumpTo` doesn't know regions.
-- [ ] T320 [P] [A13] RED (unit): `PlanItemRefsTests.ARegionBox_IsTheRegion` in `DeskTests/ViewModels/PlanItemRefsTests.cs`. Fails: no region mapping.
-- [ ] T321 [P] [A13] RED (unit): `PlanItemDetailsViewModelTests.ARegionDraft_AsksForShapeHollowAndColor` in `DeskTests/ViewModels/PlanItemDetailsViewModelTests.cs`. Fails: no region draft.
-- [ ] T322 [P] [A13] RED (UI): `PlanColorTests.AModifiedRegion_KeepsItsFillAndGetsADashedPlanBorder` in `UiTests/PlanColorTests.cs`. Fails: region borders ignore plans.
-- [ ] T323 [P] [A13] RED (UI): `PlanPaletteTests.DraggingRegionFromThePalette_AddsItInThePlan` in `UiTests/PlanPaletteTests.cs`. Fails: no Region entry.
-- [ ] T324 [P] [A13] RED (UI): `PlanChangesTests.RevertChange_OnARegion_PutsItBack` in `UiTests/PlanChangesTests.cs`. Fails: regions aren't listed.
-- [ ] T325 [A13] GREEN: Update `JumpTo` in `SystemMapViewModel.cs`, `PlanItemRefs.cs`, `PlanChangeLayout.cs`, `PlanChangePath.cs` and `PlanReverter.cs`; the Region entry in `PaletteViewModel.cs` and `PaletteItemKind.cs`; the draft in `PlanItemDetailsViewModel.cs` and `Views/PlanItemDetailsPanel.axaml`; plan borders in `MapCanvas.Regions.cs`.
-- [ ] T326 [A13] REFACTOR: Re-run `DeskTests` and `UiTests`.
+- [x] T306 [P] [A13] RED (unit): `OpenSystemApiRegionPlanTests.EveryRegionWrite_UnderAPlan_ChangesThePlanAndNotTheActualState` in `CoreTests/ApiAdapters/OpenSystemApiRegionPlanTests.cs`. Fails: region writes throw under a plan.
+- [x] T307 [P] [A13] RED (unit): `OverlayMergeTests.Merge_AddsRegionsBeforeTheirPlacements` in `CoreTests/Planning/OverlayMergeTests.cs`. Fails: no region entries.
+- [x] T308 [A13] RED (unit): `OverlayMergeTests.Merge_AChangeToARegionOrNodeThatsGone_IsFlaggedAndLeftOut` in `CoreTests/Planning/OverlayMergeTests.cs`. Fails: no region entries.
+- [x] T309 [P] [A13] RED (unit): `PlannedSystemTests.StatusOf_ARegionANodeIsPlacedIn_IsModifiedAndTheNodeIsnt` in `CoreTests/Planning/PlannedSystemTests.cs`. Fails: no region entries.
+- [x] T310 [A13] RED (unit): `PlannedSystemTests.StatusOf_BothRegions_AreModifiedWhenOneGoesInTheOthersMiddle` in `CoreTests/Planning/PlannedSystemTests.cs`. Fails: no region entries.
+- [x] T311 [A13] RED (unit): `PlannedSystemTests.ChangedPlaces_LeavesOutASubRegionThatWasOnlyReordered` in `CoreTests/Planning/PlannedSystemTests.cs`. Fails: no region entries (D7).
+- [x] T312 [P] [A13] RED (unit): `PlanEditorTests.Revert_ASubRegion_KeepsItsNewPlace` in `CoreTests/Planning/PlanEditorTests.cs`. Fails: no region entries (D7).
+- [x] T313 [A13] RED (unit): `PlanEditorTests.EditRegion_WithANewId_CarriesItsPlacementEntries` in `CoreTests/Planning/PlanEditorTests.cs`. Fails: no region entries.
+- [x] T314 [P] [A13] RED (unit): `PlanChangeTreeTests.Build_ListsPlacementsUnderTheirRegion` in `CoreTests/Planning/PlanChangeTreeTests.cs`. Fails: no region entries.
+- [x] T315 [P] [A13] RED (integration): `JsonSystemFolderStorePlanTests.SaveThenLoad_KeepsRegionAndPlacementEntries` in `CoreIT/Storage/JsonSystemFolderStorePlanTests.cs`. Fails: plan files can't hold them.
+- [x] T316 [A13] GREEN: Add `Core/Planning/Entries/RegionEntry.cs` (details, `hollow`, `parent`, `middle`, `subRegionNumber`, `arrangement.<part>.<level>`) and `RegionPlacementEntry.cs`; `ForRegion` and `ForRegionPlacement` in `PlanItemRef.cs`; field names in `PlanFields.cs`; the kinds in `PlanEntry.cs`, `PlanItemNames.cs` and `Core/Storage/PlanItemFileDocument.cs` and `PlanFiles.cs`.
+  - Note: An entry also holds the region's `home`, so an empty region a plan adds shows on the level it was added on. Its fields name regions and levels as the actual state does, so a new ID needs no change to the entries of what's in it. `MapLevelText` writes a level as text and `RegionFields` turns a region into fields and back.
+- [x] T317 [A13] GREEN: Handle them in `OverlayMerge.cs` (placements last), `PlanEditor.cs`, `PlannedSystem.cs` (both regions of a middle modified; a place alone is no change), `PlanChangeTree.cs` and `ApiAdapters/PlanMapper.cs` (with each region's level); send every region write through `SetPlanEntryChange` as one step in `OpenSystemApi.Regions.cs`, and drop the A2 refusal.
+  - Note: Each write is made on a copy of the planned system, and `RegionPlanEdits` compares the two to get the edits, so a plan always shows what the write would do without one. A region the plan removes stays drawn, marked removed, with what's in it. A node taken out of its region is listed under the region it left.
+- [x] T318 [A13] REFACTOR: Keep the "not a change" fields in one named list. Re-run `CoreTests` and `CoreIT`.
+- [x] T319 [P] [A13] RED (unit): `PlanChangesViewModelTests.PickingARegionChange_TurnsTheViewOnAndGoesToIt` in `DeskTests/ViewModels/PlanChangesViewModelTests.cs`. Fails: `JumpTo` doesn't know regions.
+- [x] T320 [P] [A13] RED (unit): `PlanItemRefsTests.ARegionBox_IsTheRegion` in `DeskTests/ViewModels/PlanItemRefsTests.cs`. Fails: no region mapping.
+- [x] T321 [P] [A13] RED (unit): `PlanItemDetailsViewModelTests.ARegionDraft_AsksForShapeHollowAndColor` in `DeskTests/ViewModels/PlanItemDetailsViewModelTests.cs`. Fails: no region draft.
+- [x] T322 [P] [A13] RED (UI): `PlanColorTests.AModifiedRegion_KeepsItsFillAndGetsADashedPlanBorder` in `UiTests/PlanColorTests.cs`. Fails: region borders ignore plans.
+- [x] T323 [P] [A13] RED (UI): `PlanPaletteTests.DraggingRegionFromThePalette_AddsItInThePlan` in `UiTests/PlanPaletteTests.cs`. Fails: no Region entry.
+- [x] T324 [P] [A13] RED (UI): `PlanChangesTests.RevertChange_OnARegion_PutsItBack` in `UiTests/PlanChangesTests.cs`. Fails: regions aren't listed.
+- [x] T325 [A13] GREEN: Update `JumpTo` in `SystemMapViewModel.cs`, `PlanItemRefs.cs`, `PlanChangeLayout.cs`, `PlanChangePath.cs` and `PlanReverter.cs`; the Region entry in `PaletteViewModel.cs` and `PaletteItemKind.cs`; the draft in `PlanItemDetailsViewModel.cs` and `Views/PlanItemDetailsPanel.axaml`; plan borders in `MapCanvas.Regions.cs`.
+  - Note: Also added the plan status on `RegionDto`, Revert Change on a region's menu, and `NewRegion`, which the dialog and the draft share. T320 was already met, so its test is a guard. A region dropped from the palette goes in the innermost region, or empty middle, under it.
+- [x] T326 [A13] REFACTOR: Re-run `DeskTests` and `UiTests`.
 - [ ] T327 [P] [A13] RED (unit): `RegionCommandsTests.Revert_WithNode_TakesBackOnlyThatPlacement` in `CliTests/Commands/RegionCommandsTests.cs`. Fails: no `revert`.
 - [ ] T328 [P] [A13] RED (unit): `PlanShowChangeTreeTests.Show_ListsRegionsAndNodesInThem` in `CliTests/Commands/PlanShowChangeTreeTests.cs`. Fails: no text for them.
 - [ ] T329 [A13] GREEN: Add `revert` (`--node`) to `RegionCommands.cs`; `node-in-region:<box>` in `ScopeText.cs`; regions in `SystemCommands.cs`' change tree; plan status in `RegionOutput.cs`.

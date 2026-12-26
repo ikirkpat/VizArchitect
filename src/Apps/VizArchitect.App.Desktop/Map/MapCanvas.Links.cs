@@ -90,7 +90,8 @@ public sealed partial class MapCanvas
   public IBrush BorderOf(string boxKey)
   {
     MapBoxViewModel box = Level!.AllBoxes.Single(candidate => candidate.Key == boxKey);
-    return BorderOf(box, LookOf(boxKey, box));
+    BoxLook look = LookOf(boxKey, box);
+    return box.IsRegion ? RegionBorderOf(box, look) : BorderOf(box, look);
   }
 
   /// <summary>
@@ -126,6 +127,11 @@ public sealed partial class MapCanvas
     if (dropTargetKey == boxKey)
     {
       return BoxLook.DropTarget;
+    }
+
+    if (regionDrop?.Place == RegionDropPlace.Inside && regionDrop.RegionKey == boxKey)
+    {
+      return RegionDropLook(boxKey);
     }
 
     if (IsBuildUnitDropTarget(box))
@@ -430,15 +436,17 @@ public sealed partial class MapCanvas
   private void DrawLinkBeingDrawn(DrawingContext context)
   {
     LinkingViewModel? linking = Level?.Linking;
-    if (linking is null || !LaidOutBoxes.TryGetValue(linking.Source.Key, out Rect source))
+    if (linking is null || !LaidOutBoxes.ContainsKey(linking.Source.Key))
     {
       return;
     }
 
+    LinkSpot source = current.Placements.LinkSpotOf(linking.Source.Key);
     Pen pen = new Pen(LineColor, LineThickness);
     LinkTargetDto? verdict = VerdictUnderArrow();
-    if (verdict?.Pair is LinkPairDto pair && LaidOutBoxes.TryGetValue(boxUnderArrow!.Key, out Rect target))
+    if (verdict?.Pair is LinkPairDto pair && LaidOutBoxes.ContainsKey(boxUnderArrow!.Key))
     {
+      LinkSpot target = current.Placements.LinkSpotOf(boxUnderArrow.Key);
       LineEnds toTarget = LinkGeometry.LineEnds(source, target, 0);
       DrawArrow(context, toTarget, pen);
       DrawTargetPointIcon(context, pair, toTarget.End);
@@ -554,7 +562,7 @@ public sealed partial class MapCanvas
     for (int index = 0; index < lines.Count; index++)
     {
       MapLineViewModel line = lines[index];
-      if (!boxes.TryGetValue(line.SourceKey, out Rect from) || !boxes.TryGetValue(line.TargetKey, out Rect to))
+      if (!boxes.TryGetValue(line.SourceKey, out Rect source) || !boxes.ContainsKey(line.TargetKey))
       {
         continue;
       }
@@ -562,11 +570,13 @@ public sealed partial class MapCanvas
       bool isLabelShown = line.Label.Length > 0 && HiddenLabels?.Contains(line.Label) != true;
       if (line.SourceKey == line.TargetKey)
       {
-        SelfLoop loop = LinkGeometry.SelfLoop(from);
+        SelfLoop loop = LinkGeometry.SelfLoop(source);
         drawn.Add(new DrawnLine(line, loop.LastLeg, loop.LabelSpot, loop, isLabelShown));
         continue;
       }
 
+      LinkSpot from = current.Placements.LinkSpotOf(line.SourceKey);
+      LinkSpot to = current.Placements.LinkSpotOf(line.TargetKey);
       SideBySideLine placed = LinkGeometry.SideBySide(from, to, index, lines.Count, RunsBack(line));
       drawn.Add(new DrawnLine(line, placed.Ends, placed.LabelSpot, null, isLabelShown));
     }

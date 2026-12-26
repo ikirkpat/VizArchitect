@@ -11,7 +11,8 @@ namespace VizArchitect.Core.Editing.Changes;
 /// Reverts a plan's change to one item and every change inside it, by dropping their entries.
 /// Reverting the system drops every entry. Reverting a flow step also drops the planned steps
 /// placed after or inside it, and the "calls" links of its member follow the uses that are left.
-/// Reverting a code item's move also drops the build-unit links it added or took away.
+/// Reverting a code item's move also drops the build-unit links it added or took away. A region keeps its
+/// place among sub-regions, which isn't a change.
 /// The next save writes the plan's file.
 /// </summary>
 public sealed class RevertPlanItemChange : ISystemChange
@@ -58,17 +59,13 @@ public sealed class RevertPlanItemChange : ISystemChange
   {
     Plan plan = system.PlanAt(PlanPlace);
     PlannedSystem planned = OverlayMerge.Build(system, plan);
-    HashSet<PlanEntry> reverted = planned.EntriesInside(shownPlace).ToHashSet();
-    if (reverted.Count == 0)
+    IReadOnlyList<PlanEntry> kept = PlanEditor.Revert(plan.Entries, shownPlace, planned);
+    if (kept.SequenceEqual(plan.Entries))
     {
       throw new DomainRuleException(NothingToRevertReason);
     }
 
-    // The links a reverted move added or took away go with it.
-    List<PlanItemRef> revertedCode = reverted.Where(entry => entry.Item.IsCodeNode).Select(entry => entry.Item).ToList();
-    reverted.UnionWith(plan.Entries.Where(entry => revertedCode.Any(item => PlanEditor.TaggedWith(entry, item))));
-
-    IReadOnlyList<PlanEntry> kept = plan.Entries.Where(entry => !reverted.Contains(entry)).ToList();
+    HashSet<PlanEntry> reverted = plan.Entries.Except(kept).ToHashSet();
     if (reverted.Any(entry => entry.Item.IsFlowStep))
     {
       kept = WithStepsFollowing(system, plan, planned, reverted);

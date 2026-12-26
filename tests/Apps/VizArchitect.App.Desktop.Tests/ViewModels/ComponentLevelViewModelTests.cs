@@ -1029,6 +1029,25 @@ public class ComponentLevelViewModelTests
   }
 
   [Fact]
+  public async Task DropBuildUnits_ThatWouldTakeOneOutOfItsRegion_AsksFirstAndCancelMovesNothing()
+  {
+    // Given
+    FakeOpenSystem openSystem = OrdersWithApiAndVisitingShared();
+    CodeBoxRef shared = CodeBoxRef.ForOwner(CodeOwnerRef.ForBuildUnit(SharedRef.ComponentId, SharedRef.Id));
+    openSystem.PlacementsDropped = new[] { new PlacementDto(shared, "Shared", "", ItemId.Parse("domain"), "Domain", true) };
+    ScriptedDialogService dialogs = new ScriptedDialogService();
+    dialogs.AnswerConfirm(false);
+    ComponentLevelViewModel level = new ComponentLevelViewModel(openSystem, OrdersId, dialogs, NoGeneration, NoCode, () => CodeShowOptions.Default, NoCodeEditor.Open, new MapActivity(new InlineBackgroundRunner()));
+
+    // When
+    await level.DropBuildUnits(new[] { level.Boxes[1].Key }, OrdersId);
+
+    // Then
+    Assert.Single(dialogs.ConfirmQuestionsAsked);
+    Assert.Empty(openSystem.BuildUnitMoves);
+  }
+
+  [Fact]
   public async Task DropBuildUnits_ReadOnly_DoesNothing()
   {
     // Given
@@ -1274,7 +1293,7 @@ public class ComponentLevelViewModelTests
 
     // Then
     IEnumerable<string> enabled = level.BoxMenuItems.Where(item => item.Command.CanExecute(null)).Select(item => item.Header);
-    Assert.Equal(new[] { MapText.Open, MapText.OpenInNewTab, MapText.SplitToNewWindow, MapText.Expand, MapText.Hide, MapText.HideEverythingElse, MapText.MoveToComponent, MapText.RemoveBuildUnit }, enabled);
+    Assert.Equal(new[] { MapText.Open, MapText.OpenInNewTab, MapText.SplitToNewWindow, MapText.Expand, MapText.Hide, MapText.HideEverythingElse, MapText.MoveToComponent, MapText.RemoveBuildUnit, MapText.MoveToRegion }, enabled);
   }
 
   [Fact]

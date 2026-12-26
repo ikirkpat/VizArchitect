@@ -150,7 +150,7 @@ public class CodeLevelViewModelTests
 
     // Then
     Assert.Equal(MapText.AddRegion, Assert.Single(level.MapMenuItems).Header);
-    Assert.Equal(new[] { MapText.Open, MapText.OpenInNewTab, MapText.SplitToNewWindow, MapText.Expand, MapText.Hide, MapText.HideEverythingElse, MapText.ShowConnectionsTo, MapText.ShowConnectionsFrom }, level.BoxMenuItems.Select(item => item.Header));
+    Assert.Equal(new[] { MapText.Open, MapText.OpenInNewTab, MapText.SplitToNewWindow, MapText.Expand, MapText.Hide, MapText.HideEverythingElse, MapText.ShowConnectionsTo, MapText.ShowConnectionsFrom, MapText.MoveToRegion }, level.BoxMenuItems.Select(item => item.Header));
     Assert.False(level.RemoveSelectedCommand.CanExecute(null));
   }
 
@@ -881,7 +881,7 @@ public class CodeLevelViewModelTests
 
     // Then
     Assert.Equal(
-      new[] { MapText.Open, MapText.OpenInNewTab, MapText.SplitToNewWindow, MapText.Expand, MapText.OpenInEditor, MapText.Hide, MapText.HideEverythingElse, MapText.ShowConnectionsTo, MapText.ShowConnectionsFrom },
+      new[] { MapText.Open, MapText.OpenInNewTab, MapText.SplitToNewWindow, MapText.Expand, MapText.OpenInEditor, MapText.Hide, MapText.HideEverythingElse, MapText.ShowConnectionsTo, MapText.ShowConnectionsFrom, MapText.MoveToRegion },
       items.Select(item => item.Header));
     MapMenuItemViewModel openInEditor = items.Single(item => item.Header == MapText.OpenInEditor);
     Assert.Equal(MapText.OpenInEditorShortcutKey, openInEditor.ShortcutKey);

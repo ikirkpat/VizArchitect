@@ -20,7 +20,7 @@ internal static class LinkFiles
   }
 
   /// <summary>
-  /// The file of one link source: the system's own file, an external system's, or a build unit's.
+  /// The file of one link source: the system's own file, an external system's, a region's, or a build unit's.
   /// </summary>
   public static ItemRef FileOf(LinkEnd source)
   {
@@ -30,6 +30,8 @@ internal static class LinkFiles
         return ItemRef.TheSystem;
       case ItemKind.ExternalSystem:
         return ItemRef.ForExternalSystem(source.Id!);
+      case ItemKind.Region:
+        return ItemRef.ForRegion(source.Id!);
       default:
         return ItemRef.ForBuildUnit(source.ComponentId!, source.Id!);
     }

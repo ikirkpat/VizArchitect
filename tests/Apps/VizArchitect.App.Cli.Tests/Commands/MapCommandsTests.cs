@@ -266,4 +266,85 @@ public class MapCommandsTests
     openSystem.ScriptCodeMap(scope, new CodeMapDto(new[] { orderBox }, Array.Empty<CodeLineDto>(), Array.Empty<CodeCrumbDto>()));
     return scope;
   }
+
+  [Fact]
+  public async Task Show_PrintsRegionBoxesWithTheirLook()
+  {
+    // Given
+    FakeSystemSessions sessions = new FakeSystemSessions();
+    FakeOpenSystem openSystem = SampleSystem.PutIn(sessions);
+    RegionArrangementDto arrangement = new RegionArrangementDto(X: 120, Y: -40, MiddleWidth: 80, MiddleHeight: 80);
+    RegionLookDto ringLook = new RegionLookDto(RegionShape.Circle, true, RegionColor.Parse("#A8DDB5"), arrangement, null, ItemId.Parse("heart"));
+    RegionLookDto partLook = new RegionLookDto(null, false, RegionColor.Parse("#F4A6A6"), new RegionArrangementDto(Share: 0.25), 1, null);
+    CodeBoxDto core = Box(CodeOwnerRef.ForComponent(SampleSystem.CoreId), "Core");
+    CodeBoxDto part = Box(CodeOwnerRef.ForRegion(ItemId.Parse("part")), "Part", core) with { Region = partLook };
+    CodeBoxDto ring = Box(CodeOwnerRef.ForRegion(ItemId.Parse("ring")), "Ring", part) with { Region = ringLook };
+    openSystem.ScriptCodeMap(CodeScopeRef.ForSystem(), new CodeMapDto(new[] { ring }, Array.Empty<CodeLineDto>(), Array.Empty<CodeCrumbDto>()));
+    CliRun run = new CliRun(sessions);
+
+    // When
+    CliAnswer answer = await run.Run("map", "show", "--scope", "system");
+
+    // Then
+    Assert.True(Assert.Single(openSystem.CodeMapRequests).ShowsRegions);
+    JsonElement printedRing = Assert.Single(answer.Result.GetProperty("boxes").EnumerateArray());
+    Assert.Equal("region:ring", printedRing.GetProperty("key").GetString());
+    JsonElement expectedRing = JsonDocument.Parse("""{ "shape": "circle", "hollow": true, "color": "#A8DDB5", "middle": "heart", "x": 120, "y": -40, "middleWidth": 80, "middleHeight": 80 }""").RootElement;
+    Assert.True(JsonElement.DeepEquals(expectedRing, printedRing.GetProperty("region")), printedRing.GetRawText());
+
+    JsonElement printedPart = Assert.Single(printedRing.GetProperty("children").EnumerateArray());
+    JsonElement expectedPart = JsonDocument.Parse("""{ "hollow": false, "color": "#F4A6A6", "order": 1, "share": 0.25 }""").RootElement;
+    Assert.True(JsonElement.DeepEquals(expectedPart, printedPart.GetProperty("region")), printedPart.GetRawText());
+
+    JsonElement printedCore = Assert.Single(printedPart.GetProperty("children").EnumerateArray());
+    Assert.False(printedCore.TryGetProperty("region", out _));
+  }
+
+  [Fact]
+  public async Task Show_WithARegionScope_PrintsWhatsInIt()
+  {
+    // Given
+    FakeSystemSessions sessions = new FakeSystemSessions();
+    FakeOpenSystem openSystem = SampleSystem.PutIn(sessions);
+    CodeScopeRef domain = CodeScopeRef.ForBox(CodeBoxRef.ForOwner(CodeOwnerRef.ForRegion(ItemId.Parse("domain"))));
+    CodeBoxDto core = Box(CodeOwnerRef.ForComponent(SampleSystem.CoreId), "Core");
+    CodeCrumbDto[] path = { new CodeCrumbDto("Domain", domain) };
+    openSystem.ScriptCodeMap(domain, new CodeMapDto(new[] { core }, Array.Empty<CodeLineDto>(), path));
+    CliRun run = new CliRun(sessions);
+
+    // When
+    CliAnswer answer = await run.Run("map", "show", "--scope", "region:domain");
+
+    // Then
+    Assert.Equal("region:domain", answer.Result.GetProperty("scope").GetString());
+    JsonElement box = Assert.Single(answer.Result.GetProperty("boxes").EnumerateArray());
+    Assert.Equal("Core", box.GetProperty("name").GetString());
+  }
+
+  [Fact]
+  public async Task Show_WithScopeWorld_PrintsTheWorldView()
+  {
+    // Given
+    FakeSystemSessions sessions = new FakeSystemSessions();
+    FakeOpenSystem openSystem = SampleSystem.PutIn(sessions);
+    CodeBoxDto system = Box(CodeOwnerRef.ForSystem(openSystem.Current.Id), "Shop");
+    CodeBoxDto stripe = Box(CodeOwnerRef.ForExternalSystem(ItemId.Parse("stripe")), "Stripe");
+    openSystem.ScriptCodeMap(CodeScopeRef.ForWorld(), new CodeMapDto(new[] { system, stripe }, Array.Empty<CodeLineDto>(), Array.Empty<CodeCrumbDto>()));
+    CliRun run = new CliRun(sessions);
+
+    // When
+    CliAnswer answer = await run.Run("map", "show", "--scope", "world");
+
+    // Then
+    Assert.Equal(AnswerWriter.OkExitCode, answer.ExitCode);
+    Assert.Equal("world", answer.Result.GetProperty("scope").GetString());
+    IEnumerable<string?> keys = answer.Result.GetProperty("boxes").EnumerateArray().Select(box => box.GetProperty("key").GetString());
+    Assert.Equal(new[] { "system", "external-system:stripe" }, keys);
+  }
+
+  private static CodeBoxDto Box(CodeOwnerRef owner, string name, params CodeBoxDto[] children)
+  {
+    CodeBoxRef box = CodeBoxRef.ForOwner(owner);
+    return new CodeBoxDto(box, name, string.Empty, null, CodeOwnership.Viewed, true, true, false, children, null, null, false);
+  }
 }

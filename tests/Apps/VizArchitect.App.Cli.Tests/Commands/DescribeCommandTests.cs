@@ -95,6 +95,25 @@ public class DescribeCommandTests
   }
 
   [Fact]
+  public async Task Describe_ListsTheRegionGroup()
+  {
+    // Given
+    CliRun run = new CliRun(new FakeSystemSessions());
+
+    // When
+    CliAnswer answer = await run.Run("describe");
+
+    // Then
+    List<JsonElement> commands = answer.Result.GetProperty("commands").EnumerateArray().ToList();
+    List<string?> paths = commands.Select(command => command.GetProperty("path").GetString()).ToList();
+    Assert.All(new[] { "region list", "region show", "region add" }, path => Assert.Contains(path, paths));
+    JsonElement add = CommandAt(commands, "region add");
+    string[] addOptions = { "--name", "--description", "--shape", "--hollow", "--color", "--parent", "--level", "--session" };
+    Assert.All(addOptions, option => Assert.Contains(option, OptionNamesOf(add)));
+    Assert.Contains("region.levels.middleWidth", FieldNamesOf(add));
+  }
+
+  [Fact]
   public async Task Describe_PackageGroupShow_CanFailWithARule()
   {
     // Given

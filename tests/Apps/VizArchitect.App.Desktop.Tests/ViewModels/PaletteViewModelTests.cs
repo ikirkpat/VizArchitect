@@ -35,9 +35,8 @@ public class PaletteViewModelTests
 
     // Then
     Assert.True(palette.IsShown);
-    PaletteItemViewModel item = Assert.Single(palette.Items);
-    Assert.Equal(PaletteItemKind.Component, item.Kind);
-    Assert.Equal(MapText.PaletteComponent, item.Label);
+    Assert.Equal(new[] { PaletteItemKind.Component, PaletteItemKind.Region }, palette.Items.Select(item => item.Kind));
+    Assert.Equal(new[] { MapText.PaletteComponent, MapText.PaletteRegion }, palette.Items.Select(item => item.Label));
   }
 
   [Fact]
@@ -55,8 +54,8 @@ public class PaletteViewModelTests
 
     // Then
     Assert.True(palette.IsShown);
-    Assert.Equal(new[] { "«namespace»", "«class»", "«interface»", "«method»" }, palette.Items.Select(item => item.Label));
-    Assert.All(palette.Items, item => Assert.Equal(PaletteItemKind.Code, item.Kind));
+    Assert.Equal(new[] { "«namespace»", "«class»", "«interface»", "«method»", MapText.PaletteRegion }, palette.Items.Select(item => item.Label));
+    Assert.All(palette.Items.SkipLast(1), item => Assert.Equal(PaletteItemKind.Code, item.Kind));
     Assert.Equal(CodeNodeKind.Type, palette.Items[1].CodeKind);
     Assert.Equal(new[] { Api }, openSystem.PlanningHelpRequests);
   }

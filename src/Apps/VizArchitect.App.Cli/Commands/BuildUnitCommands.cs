@@ -252,8 +252,8 @@ public sealed class BuildUnitCommands
     CliCommand command = new CliCommand(
       MoveName,
       CliText.BuildUnitMoveCommand,
-      CliText.BuildUnitResult,
-      ResultFields.BuildUnit,
+      CliText.BuildUnitMovedResult,
+      ResultFields.MovedBuildUnit,
       CommandFailures.Change);
 
     command.Add(componentArgument);
@@ -266,6 +266,7 @@ public sealed class BuildUnitCommands
       string componentText = parseResult.GetRequiredValue(componentArgument);
       string idText = parseResult.GetRequiredValue(idArgument);
       string toText = parseResult.GetRequiredValue(toOption);
+      IReadOnlyList<DroppedPlacementOutput> dropped = Array.Empty<DroppedPlacementOutput>();
 
       return runner.Change(
         call,
@@ -275,9 +276,12 @@ public sealed class BuildUnitCommands
           ItemId id = ItemId.Parse(idText);
           ItemId toComponentId = ItemId.Parse(toText);
           BuildUnitRef moved = new BuildUnitRef(componentId, id);
+          CodeBoxRef node = CodeBoxRef.ForOwner(CodeOwnerRef.ForBuildUnit(componentId, id));
+          CodeBoxRef toComponent = CodeBoxRef.ForOwner(CodeOwnerRef.ForComponent(toComponentId));
+          dropped = MoveReports.DroppedByMove(openSystem, new[] { node }, toComponent);
           openSystem.MoveBuildUnits(new[] { moved }, toComponentId);
         },
-        openSystem => Answer(openSystem, toText, idText));
+        openSystem => new MovedBuildUnitOutput(Answer(openSystem, toText, idText).BuildUnit, dropped));
     });
 
     return command;

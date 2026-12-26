@@ -29,10 +29,10 @@ public static class RegionLayout
     Dictionary<string, RegionOutline> outlines = new Dictionary<string, RegionOutline>();
     Dictionary<string, Rect> names = new Dictionary<string, Rect>();
     Dictionary<string, Rect> boxes = new Dictionary<string, Rect>();
-    RegionPlacements placements = new RegionPlacements(outlines, names, boxes);
-    AddToMap(Fit(region, 0), new[] { new RegionPose(center, region.Rotation) }, outlines, names, boxes);
+    Dictionary<string, DivisionNeeds> needs = new Dictionary<string, DivisionNeeds>();
+    AddToMap(Fit(region, 0), new[] { new RegionPose(center, region.Rotation) }, outlines, names, boxes, needs);
 
-    return placements;
+    return new RegionPlacements(outlines, names, boxes, needs);
   }
 
   private static void AddToMap(
@@ -40,10 +40,16 @@ public static class RegionLayout
     IReadOnlyList<RegionPose> poses,
     Dictionary<string, RegionOutline> outlines,
     Dictionary<string, Rect> names,
-    Dictionary<string, Rect> boxes)
+    Dictionary<string, Rect> boxes,
+    Dictionary<string, DivisionNeeds> needs)
   {
     RegionPose pose = RegionGeometry.PlaceOnMap(new RegionPose(new Point(0, 0), 0), poses);
     outlines[fitted.Region.Key] = fitted.Outline.At(pose);
+    if (fitted.Needs is not null)
+    {
+      needs[fitted.Region.Key] = fitted.Needs;
+    }
+
     foreach (PlacedItem placed in fitted.Items)
     {
       RegionItem item = placed.Item;
@@ -52,7 +58,7 @@ public static class RegionLayout
       if (item.Region is not null)
       {
         RegionPose nested = new RegionPose(placed.Center, item.Region.Region.Rotation);
-        AddToMap(item.Region, poses.Append(nested).ToList(), outlines, names, boxes);
+        AddToMap(item.Region, poses.Append(nested).ToList(), outlines, names, boxes, needs);
       }
       else if (item.BoxKey is not null)
       {
@@ -67,13 +73,13 @@ public static class RegionLayout
     foreach (FittedRegion division in fitted.Divisions)
     {
       RegionPose part = new RegionPose(division.Offset, 0);
-      AddToMap(division, poses.Append(part).ToList(), outlines, names, boxes);
+      AddToMap(division, poses.Append(part).ToList(), outlines, names, boxes, needs);
     }
 
     if (fitted.Middle is not null)
     {
       RegionPose middle = new RegionPose(new Point(0, 0), fitted.Middle.Region.Rotation);
-      AddToMap(fitted.Middle, poses.Append(middle).ToList(), outlines, names, boxes);
+      AddToMap(fitted.Middle, poses.Append(middle).ToList(), outlines, names, boxes, needs);
     }
   }
 
@@ -117,9 +123,9 @@ public static class RegionLayout
       region.Shape,
       rotation,
       region.IsHollow,
-      StartingSizeOf(contents),
-      region.MiddleSize,
-      2 * contents.LargestRadius,
+      region.IsClosed ? ClosedSizeOf(contents) : StartingSizeOf(contents),
+      region.IsClosed ? EmptyMiddleSizeOf(region) : region.MiddleSize,
+      BandWidthOf(contents),
       outline => GrowthFor(contents, outline));
   }
 
@@ -135,6 +141,31 @@ public static class RegionLayout
 
     return Math.Max(LeastGrowth, Math.Sqrt(needed / unturned.Area));
   }
+
+  // A closed region is the usual box size, or bigger when its name needs that. A hollow one is a thin band around
+  // its middle: null for the smallest around what's in there.
+  private static Size? ClosedSizeOf(Contents contents)
+  {
+    RegionToPlace region = contents.Region;
+    if (!region.IsHollow)
+    {
+      return RegionOutline.GrownToHold(region.Shape, BoxPlacements.BoxSize, RoomsOf(contents, SquarestColumns(contents)));
+    }
+
+    if (region.Middle is not null || EmptyMiddleSizeOf(region) is not Size middle)
+    {
+      return null;
+    }
+
+    double bothSides = 2 * BandWidthOf(contents);
+
+    return new Size(middle.Width + bothSides, middle.Height + bothSides);
+  }
+
+  // How big a region's empty middle is while it's open, so closing it leaves the middle as it was.
+  private static Size? EmptyMiddleSizeOf(RegionToPlace region) => region.MiddleSize ?? (region.Size * OnionLayout.EmptyMiddleShare);
+
+  private static double BandWidthOf(Contents contents) => 2 * contents.LargestRadius;
 
   // The size to try first. A solid region that isn't divided gets the size it needs right away.
   private static Size? StartingSizeOf(Contents contents)
@@ -246,7 +277,7 @@ public static class RegionLayout
     AreaNeeds needs = contents.Needs;
     for (int step = 0; step < MostNeedSteps; step++)
     {
-      List<SliceNeed> order = contents.Divisions.Select(division => new SliceNeed(division.Region.Share, division.Needs.Total)).ToList();
+      List<SliceNeed> order = contents.Divisions.Select(NeedOf).ToList();
       RegionSlices slices = RegionSlicer.SlicesOf(outline, order, needs.Own);
       if (slices.GrowBy > 1)
       {
@@ -276,11 +307,21 @@ public static class RegionLayout
       }
       else if (filled.Count == contents.Divisions.Count)
       {
-        return new FittedRegion(contents.Region, new Point(0, 0), outline, free, filled, null);
+        List<string> keys = contents.Divisions.Select(division => division.Region.Key).ToList();
+
+        return new FittedRegion(contents.Region, new Point(0, 0), outline, free, filled, null, new DivisionNeeds(keys, order, needs.Own));
       }
     }
 
     return null;
+  }
+
+  // A closed sub-region takes only the room for its name, whatever its share is.
+  private static SliceNeed NeedOf(Contents division)
+  {
+    double? share = division.Region.IsClosed ? null : division.Region.Share;
+
+    return new SliceNeed(share, division.Needs.Total);
   }
 
   // The free part of a rectangle has a center of its own, so what's already placed is measured from there.

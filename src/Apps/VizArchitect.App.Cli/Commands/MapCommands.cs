@@ -87,7 +87,8 @@ public sealed class MapCommands
         showsOtherBuildUnits,
         null,
         isDiffsOnly,
-        grouping);
+        grouping,
+        ShowsRegions: true);
 
       CodeMapDto map = openSystem.CodeMapFor(request);
       return OutputMapper.CodeMapOf(scope, map, isDiffsOnly);

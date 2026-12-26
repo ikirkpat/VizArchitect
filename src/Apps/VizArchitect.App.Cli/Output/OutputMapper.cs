@@ -136,12 +136,31 @@ public static class OutputMapper
   /// <param name="box">The moved item's box; null if no level shows it.</param>
   /// <param name="check">What Core said the move does to the links, asked before the move.</param>
   /// <param name="removesUnusedLinks">Whether the move was asked to remove the links it leaves unused.</param>
-  public static MovedOutput Moved(CodeBoxDto? box, CodeMoveCheckDto check, bool removesUnusedLinks)
+  /// <param name="dropped">The nodes the move took out of their regions.</param>
+  public static MovedOutput Moved(CodeBoxDto? box, CodeMoveCheckDto check, bool removesUnusedLinks, IReadOnlyList<DroppedPlacementOutput> dropped)
   {
     BoxOutput? boxOutput = box is null ? null : BoxOf(box);
     List<LinkOutput> added = check.LinksAdded.Select(link => LinkOf(link.Link)).ToList();
     List<LinkOutput> unused = check.LinksLeftUnused.Select(link => LinkOf(link.Link)).ToList();
-    return new MovedOutput(boxOutput, added, unused, removesUnusedLinks && unused.Count > 0);
+    return new MovedOutput(boxOutput, added, unused, removesUnusedLinks && unused.Count > 0, dropped);
+  }
+
+  /// <summary>
+  /// What a move into or out of a region drops. Whether any left a middle is only known afterwards.
+  /// </summary>
+  public static DroppedOutput DroppedOf(MoveToRegionCheckDto check)
+  {
+    List<DroppedPlacementOutput> placements = check.PlacementsDropped.Select(DroppedPlacementOf).ToList();
+    List<LinkOutput> links = check.ConnectionsDropped.Select(LinkOf).ToList();
+    return new DroppedOutput(placements, links, Array.Empty<DroppedSurroundingOutput>());
+  }
+
+  /// <summary>
+  /// A node a move takes out of its region.
+  /// </summary>
+  public static DroppedPlacementOutput DroppedPlacementOf(PlacementDto placement)
+  {
+    return new DroppedPlacementOutput(ScopeText.Format(placement.Node), placement.Name, placement.RegionId.Value);
   }
 
   /// <summary>
@@ -271,6 +290,67 @@ public static class OutputMapper
   }
 
   /// <summary>
+  /// Maps one region.
+  /// </summary>
+  /// <param name="region">The region.</param>
+  /// <param name="system">The system it's in, for the regions right inside it and its links.</param>
+  public static RegionOutput RegionOf(RegionDto region, SystemDto system)
+  {
+    string? shape = region.Shape is RegionShape regionShape ? NameOf(regionShape) : null;
+
+    List<string> regionIds = system.Regions
+      .Where(candidate => candidate.ParentId == region.Id)
+      .Select(candidate => candidate.Id.Value)
+      .ToList();
+
+    List<RegionNodeOutput> nodes = region.Placements
+      .Select(placement => new RegionNodeOutput(ScopeText.Format(placement.Node), placement.Name, placement.IsOnThisMachine))
+      .ToList();
+
+    List<RegionLevelOutput> levels = region.Levels.Select(RegionLevelOf).ToList();
+
+    LinkEndRef end = LinkEndRef.ForRegion(region.Id);
+    List<LinkOutput> links = system.Integrations
+      .Where(integration => integration.Link.Source == end || integration.Link.Target == end)
+      .Select(LinkOf)
+      .ToList();
+
+    return new RegionOutput(
+      region.Id.Value,
+      region.Name,
+      region.Description,
+      shape,
+      region.IsHollow,
+      region.Color.Value,
+      region.ParentId?.Value,
+      region.IsSubRegion,
+      region.SurroundedById?.Value,
+      region.MiddleRegionId?.Value,
+      regionIds,
+      nodes,
+      levels,
+      links,
+      PlanStatusText.Of(region.PlanStatus),
+      PlanStatusText.ProblemOf(region.PlanStatus));
+  }
+
+  private static RegionLevelOutput RegionLevelOf(RegionPlacementOnLevelDto placement)
+  {
+    RegionArrangementDto arrangement = placement.Arrangement;
+    return new RegionLevelOutput(
+      ScopeText.Format(placement.Level),
+      arrangement.X,
+      arrangement.Y,
+      arrangement.Rotation,
+      arrangement.Width,
+      arrangement.Height,
+      arrangement.MiddleWidth,
+      arrangement.MiddleHeight,
+      placement.Order,
+      arrangement.Share);
+  }
+
+  /// <summary>
   /// Maps one external package.
   /// </summary>
   public static PackageOutput PackageOf(ExternalPackageDto package)
@@ -365,7 +445,33 @@ public static class OutputMapper
       code,
       PlanStatusText.Of(box.PlanStatus),
       PlanStatusText.ProblemOf(box.PlanStatus),
-      hasLeftOutNeighbors);
+      hasLeftOutNeighbors,
+      RegionLookOf(box.Region));
+  }
+
+  private static RegionLookOutput? RegionLookOf(RegionLookDto? look)
+  {
+    if (look is null)
+    {
+      return null;
+    }
+
+    string? shape = look.Shape is RegionShape known ? NameOf(known) : null;
+    RegionArrangementDto arrangement = look.Arrangement;
+    return new RegionLookOutput(
+      shape,
+      look.IsHollow,
+      look.Color.Value,
+      look.MiddleRegionId?.Value,
+      look.SubRegionOrder,
+      arrangement.Share,
+      arrangement.X,
+      arrangement.Y,
+      arrangement.Rotation,
+      arrangement.Width,
+      arrangement.Height,
+      arrangement.MiddleWidth,
+      arrangement.MiddleHeight);
   }
 
   // Whether an item has neighbors left out, printed only for a diffs-only read.

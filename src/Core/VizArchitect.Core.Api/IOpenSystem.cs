@@ -192,6 +192,166 @@ public interface IOpenSystem
     RegionArrangementDto? arrangement);
 
   /// <summary>
+  /// Changes a region's ID, name, description, shape and color. Everything in it, and its connections and
+  /// arrangements, follow a new ID. One made solid lets go of the region it surrounds.
+  /// </summary>
+  /// <param name="currentId">The region's ID now.</param>
+  /// <param name="id">Its new ID, or the same one.</param>
+  /// <param name="name">Its name.</param>
+  /// <param name="description">An optional description.</param>
+  /// <param name="shape">Its shape; null for a sub-region, and only then.</param>
+  /// <param name="isHollow">Whether it has an empty middle.</param>
+  /// <param name="color">Its color.</param>
+  /// <exception cref="DomainRuleException">
+  /// There's no such region, the name is blank, another region has the ID or name, the shape doesn't suit
+  /// it, or a plan is open. Nothing was changed.
+  /// </exception>
+  /// <exception cref="EditLockedException">Another app holds the edit lock; nothing was changed.</exception>
+  void EditRegion(ItemId currentId, ItemId id, string name, string? description, RegionShape? shape, bool isHollow, RegionColor color);
+
+  /// <summary>
+  /// Changes only a region's color.
+  /// </summary>
+  /// <exception cref="DomainRuleException">There's no such region, or a plan is open. Nothing was changed.</exception>
+  /// <exception cref="EditLockedException">Another app holds the edit lock; nothing was changed.</exception>
+  void SetRegionColor(ItemId id, RegionColor color);
+
+  /// <summary>
+  /// Removes a region, without asking, with the regions nested in it and all their connections. Their nodes
+  /// go to the region around it, or to none. The region it surrounds stays.
+  /// </summary>
+  /// <exception cref="DomainRuleException">There's no such region, or a plan is open. Nothing was changed.</exception>
+  /// <exception cref="EditLockedException">Another app holds the edit lock; nothing was changed.</exception>
+  void RemoveRegion(ItemId id);
+
+  /// <summary>
+  /// What removing these regions would remove with them. Safe to call from any thread.
+  /// </summary>
+  /// <exception cref="DomainRuleException">There's no region with one of the IDs.</exception>
+  RegionRemovalCheckDto RegionRemovalCheckFor(IReadOnlyList<ItemId> regionIds);
+
+  /// <summary>
+  /// Puts nodes and regions in a region, or takes them out of theirs, as one change. A node leaves the
+  /// region it was in, and what's inside it leaves its own; a region takes what's in it along, and its
+  /// saved arrangements go. Connections between regions that end up one inside the other are removed.
+  /// What a node belongs to in the system never changes.
+  /// </summary>
+  /// <param name="items">The boxes of the nodes and regions. A package's box stands for every version.</param>
+  /// <param name="regionId">The region they go in; null to take them out.</param>
+  /// <param name="level">The map level it's made on.</param>
+  /// <param name="places">How to arrange regions there; each replaces the region's saved arrangement.</param>
+  /// <exception cref="DomainRuleException">
+  /// The move is refused, as <see cref="MoveToRegionCheckFor"/> says, or a plan is open. Nothing was changed.
+  /// </exception>
+  /// <exception cref="EditLockedException">Another app holds the edit lock; nothing was changed.</exception>
+  void MoveToRegion(IReadOnlyList<CodeBoxRef> items, ItemId? regionId, CodeScopeRef level, IReadOnlyList<RegionPlaceDto> places);
+
+  /// <summary>
+  /// Moves, resizes and turns regions on a map level, as one change.
+  /// </summary>
+  /// <param name="level">The map level.</param>
+  /// <param name="places">
+  /// The arrangements, each replacing the region's saved one there; what one leaves out is automatic. A
+  /// surrounded region's width and height are saved as the middle of the one around it, which keeps its
+  /// size when they're left out, and an X and Y take it out of the middle. A sub-region only takes a share.
+  /// </param>
+  /// <exception cref="DomainRuleException">
+  /// A region isn't there, an arrangement doesn't suit it, or a plan is open. Nothing was changed.
+  /// </exception>
+  /// <exception cref="EditLockedException">Another app holds the edit lock; nothing was changed.</exception>
+  void ArrangeRegions(CodeScopeRef level, IReadOnlyList<RegionPlaceDto> places);
+
+  /// <summary>
+  /// Puts a region in another's hollow middle, or takes it out of the one it's in. The two share an edge,
+  /// so they're sized, moved and turned together. Going in, it leaves the region it was in.
+  /// </summary>
+  /// <param name="id">The region's ID.</param>
+  /// <param name="outerId">The ID of the region to put around it; null to take it out.</param>
+  /// <param name="level">The map level it's done on.</param>
+  /// <param name="places">How to arrange regions there afterwards, as for <see cref="ArrangeRegions"/>.</param>
+  /// <exception cref="DomainRuleException">
+  /// It's refused, as <see cref="SurroundCheckFor"/> says, or a plan is open. Nothing was changed.
+  /// </exception>
+  /// <exception cref="EditLockedException">Another app holds the edit lock; nothing was changed.</exception>
+  void SurroundRegion(ItemId id, ItemId? outerId, CodeScopeRef level, IReadOnlyList<RegionPlaceDto> places);
+
+  /// <summary>
+  /// What <see cref="SurroundRegion"/> would do: why it's refused, or the connections it would remove.
+  /// Safe to call from any thread.
+  /// </summary>
+  MoveToRegionCheckDto SurroundCheckFor(ItemId id, ItemId? outerId);
+
+  /// <summary>
+  /// Adds a sub-region to a region, fitted after its others.
+  /// </summary>
+  /// <param name="id">The new region's ID.</param>
+  /// <param name="name">Its name.</param>
+  /// <param name="description">Its description, or null for none.</param>
+  /// <param name="color">Its color; null to pick a pastel no region on the level uses.</param>
+  /// <param name="parentId">The ID of the region it divides.</param>
+  /// <param name="level">The map level it's added on.</param>
+  /// <exception cref="DomainRuleException">
+  /// The name is blank, another region has the ID or name, there's no region to divide, or a plan is open.
+  /// Nothing was changed.
+  /// </exception>
+  /// <exception cref="EditLockedException">Another app holds the edit lock; nothing was changed.</exception>
+  void AddSubRegion(ItemId id, string name, string? description, RegionColor? color, ItemId parentId, CodeScopeRef level);
+
+  /// <summary>
+  /// Fits a nested region to the one it's in, as its last sub-region. It gives up its own shape, middle
+  /// and arrangements; a region it surrounded is left beside it.
+  /// </summary>
+  /// <exception cref="DomainRuleException">
+  /// It isn't in a region, it's a sub-region already, or a plan is open. Nothing was changed.
+  /// </exception>
+  /// <exception cref="EditLockedException">Another app holds the edit lock; nothing was changed.</exception>
+  void MakeSubRegion(ItemId id);
+
+  /// <summary>
+  /// Moves a sub-region to a new place among the others on a map level.
+  /// </summary>
+  /// <param name="id">The sub-region's ID.</param>
+  /// <param name="afterId">The ID of the one it goes after; null to go first.</param>
+  /// <param name="level">The map level.</param>
+  /// <exception cref="DomainRuleException">
+  /// It isn't a sub-region, the other isn't one of the same region, or a plan is open. Nothing was changed.
+  /// </exception>
+  /// <exception cref="EditLockedException">Another app holds the edit lock; nothing was changed.</exception>
+  void MoveSubRegion(ItemId id, ItemId? afterId, CodeScopeRef level);
+
+  /// <summary>
+  /// Gives a region's sub-regions the same share of it on a map level.
+  /// </summary>
+  /// <param name="id">The ID of the region they divide.</param>
+  /// <param name="level">The map level.</param>
+  /// <param name="subRegionIds">The IDs of those to share it between; null for all the level shows.</param>
+  /// <exception cref="DomainRuleException">
+  /// The region isn't divided, one isn't a sub-region of it, or a plan is open. Nothing was changed.
+  /// </exception>
+  /// <exception cref="EditLockedException">Another app holds the edit lock; nothing was changed.</exception>
+  void ShareRegionEqually(ItemId id, CodeScopeRef level, IReadOnlyList<ItemId>? subRegionIds);
+
+  /// <summary>
+  /// What <see cref="MoveToRegion"/> would do with these items: why it's refused, or what it would drop.
+  /// Safe to call from any thread.
+  /// </summary>
+  MoveToRegionCheckDto MoveToRegionCheckFor(IReadOnlyList<CodeBoxRef> items, ItemId? regionId);
+
+  /// <summary>
+  /// Which regions these items may go in, and which hollow regions' middles. Safe to call from any thread.
+  /// </summary>
+  RegionTargetsDto RegionTargetsFor(IReadOnlyList<CodeBoxRef> items);
+
+  /// <summary>
+  /// The nodes that would leave their regions if these moved into a parent, by moving code or build
+  /// units, or joining a package group. None when the parent isn't in a region. Safe to call from any
+  /// thread.
+  /// </summary>
+  /// <param name="nodes">The nodes to move.</param>
+  /// <param name="toParent">The component, build unit, package group or code item they'd move into.</param>
+  IReadOnlyList<PlacementDto> PlacementsDroppedByMove(IReadOnlyList<CodeBoxRef> nodes, CodeBoxRef toParent);
+
+  /// <summary>
   /// Puts external packages, by name, into a new package group, taking them out of any group they
   /// were in. Under a plan, it's planned instead.
   /// </summary>
@@ -232,7 +392,8 @@ public interface IOpenSystem
 
   /// <summary>
   /// Removes several items as one change, without asking: components, build units, external
-  /// systems, links and package groups (whose packages stay). An item already gone is skipped.
+  /// systems, links, regions (whose nodes stay) and package groups (whose packages stay). An item already
+  /// gone is skipped.
   /// Under a plan, every removal is planned in one change instead, and code and packages can be
   /// removed too.
   /// </summary>

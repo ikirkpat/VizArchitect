@@ -11,9 +11,10 @@ namespace VizArchitect.Core.CodeMaps;
 /// build unit (a member shown as its nearest parent, never on its own), and the other build units and packages the level's links reach: closed, or holding
 /// only the nodes those links touch when expanded, each of those closed until it's expanded too. On a component's level: its build units, the packages their code
 /// uses, and build units of other components at the edge. Links are rolled up to the nearest shown
-/// boxes, one line per pair and pattern with a count. Read only; it changes nothing.
+/// boxes, one line per pair and pattern with a count. When asked to, it puts the level's regions on
+/// it with <see cref="RegionPlacer"/>. Read only; it changes nothing.
 /// </summary>
-public sealed class CodeMapBuilder
+public sealed partial class CodeMapBuilder
 {
   /// <summary>The label shown above a build unit's name on a code level.</summary>
   public const string BuildUnitKindLabel = "«build unit»";
@@ -26,6 +27,9 @@ public sealed class CodeMapBuilder
 
   /// <summary>The label shown above a package group's name on a code level.</summary>
   public const string PackageGroupKindLabel = "«package group»";
+
+  /// <summary>The label shown above a region's name on a code level.</summary>
+  public const string RegionKindLabel = "«region»";
 
   /// <summary>The label of a stand-in for a type that isn't found in its build unit's code.</summary>
   public const string StandInTypeLabel = "«type not found»";
@@ -41,6 +45,7 @@ public sealed class CodeMapBuilder
   private readonly Dictionary<LinkEnd, CodeBoxKey?> deepestShownBoxes = new Dictionary<LinkEnd, CodeBoxKey?>();
   private readonly List<CodeMapBox> edgeBoxes = new List<CodeMapBox>();
   private readonly ForeignCode foreign = new ForeignCode();
+  private readonly Func<Integration, PlanStatusSet>? statusOfLink;
   private readonly LineTally lines;
   private readonly HashSet<CodeBoxKey> collapsed;
   private readonly PlannedSystem? planned;
@@ -59,13 +64,13 @@ public sealed class CodeMapBuilder
     this.markedNew = markedNew;
     this.planned = planned;
     collapsed = new HashSet<CodeBoxKey>(query.Collapsed ?? Array.Empty<CodeBoxKey>());
-    Func<Integration, PlanStatusSet>? statusOfLink = null;
     if (planned is not null)
     {
       statusOfLink = link => planned.StatusOf(PlanItemRef.ForLink(link));
     }
 
-    lines = new LineTally(statusOfLink);
+    bool hasClosedRegion = query.ShowsRegions && collapsed.Any(box => box.Owner.IsRegion);
+    lines = new LineTally(statusOfLink, hasClosedRegion);
     foreach (ExternalPackage package in system.ExternalPackages)
     {
       PackageGroup? group = system.GroupOfPackage(package.Name);
@@ -94,6 +99,11 @@ public sealed class CodeMapBuilder
   {
     CodeMapBuilder builder = new CodeMapBuilder(system, index, query, markedNew, planned);
     CodeMap map = builder.BuildLevel();
+    if (query.ShowsRegions)
+    {
+      map = builder.WithRegions(map);
+    }
+
     if (planned is null)
     {
       return map;
@@ -103,11 +113,69 @@ public sealed class CodeMapBuilder
     return map with { Boxes = boxes };
   }
 
+  // The level with its regions, and the connections between them. A line to something in a closed region
+  // ends at the region.
+  private CodeMap WithRegions(CodeMap map)
+  {
+    RegionPlacer placer = new RegionPlacer(system, index, query.Scope.Level, collapsed);
+    IReadOnlyList<CodeMapBox> boxes = placer.InRegions(map.Boxes);
+    LineTally connections = ConnectionsBetweenRegionsIn(boxes, placer);
+    bool isAnyClosed = RegionBoxesIn(boxes).Any(box => !box.IsExpanded);
+    if (!isAnyClosed)
+    {
+      return map with { Boxes = boxes, Lines = map.Lines.Concat(connections.All()).ToList() };
+    }
+
+    LineTally all = new LineTally(statusOfLink);
+    lines.CopyTo(all, box => placer.InClosedRegion(box) ?? box);
+    connections.CopyTo(all, box => placer.InClosedRegion(box) ?? box);
+    return map with { Boxes = boxes, Lines = all.All() };
+  }
+
+  // The connections with both of their regions among these boxes, or hidden in a closed one.
+  private LineTally ConnectionsBetweenRegionsIn(IReadOnlyList<CodeMapBox> boxes, RegionPlacer placer)
+  {
+    HashSet<CodeBoxKey> shown = RegionBoxesIn(boxes).Select(box => box.Key).ToHashSet();
+    bool IsHere(CodeBoxKey region) => shown.Contains(region) || placer.InClosedRegion(region) is not null;
+
+    LineTally connections = new LineTally(statusOfLink);
+    foreach (Integration link in system.Integrations.Where(link => link.Source.Kind == ItemKind.Region))
+    {
+      CodeBoxKey source = RegionBoxKey(link.Source.Id!);
+      CodeBoxKey target = RegionBoxKey(link.Target.Id!);
+      if (IsHere(source) && IsHere(target))
+      {
+        connections.AddSaved(source, target, link);
+      }
+    }
+
+    return connections;
+  }
+
+  // Only a region's box holds regions.
+  private static IEnumerable<CodeMapBox> RegionBoxesIn(IReadOnlyList<CodeMapBox> boxes)
+  {
+    IEnumerable<CodeMapBox> regionBoxes = boxes.Where(box => box.Key.Owner.IsRegion);
+    return regionBoxes.SelectMany(box => RegionBoxesIn(box.Children).Prepend(box));
+  }
+
+  private static CodeBoxKey RegionBoxKey(ItemId id) => new CodeBoxKey(CodeOwner.ForRegion(id), null);
+
   private CodeMap BuildLevel()
   {
+    if (query.Scope.IsWorld)
+    {
+      return BuildWorldLevel();
+    }
+
     if (query.Scope.ComponentId is not null)
     {
       return BuildComponentLevel(query.Scope.ComponentId);
+    }
+
+    if (query.Scope.Box?.Owner.RegionId is ItemId regionId)
+    {
+      return BuildRegionLevel(regionId);
     }
 
     if (query.Scope.Box is not null)
@@ -184,6 +252,39 @@ public sealed class CodeMapBuilder
       .Select(box => box with { Distance = DistanceOnComponentLevel(box.Key.Owner, componentId) })
       .ToList();
     return new CodeMap(allBoxes, lines.All(), Array.Empty<CodeCrumb>());
+  }
+
+  // The world level: a box for the open system and one per external system, with their saved links.
+  private CodeMap BuildWorldLevel()
+  {
+    CodeMapBox systemBox = WorldLevelBox(CodeOwner.ForSystem(system.Id), system.Name, PlanChangeTree.SystemKindLabel, CodeOwnership.Viewed);
+    IEnumerable<CodeMapBox> externalBoxes = system.ExternalSystems.Select(external => WorldLevelBox(
+      CodeOwner.ForExternalSystem(external.Id),
+      external.Name,
+      PlanChangeTree.ExternalSystemKindLabel,
+      CodeOwnership.External));
+
+    foreach (Integration link in system.Integrations.Where(link => IsSystemEnd(link.Source) && IsSystemEnd(link.Target)))
+    {
+      lines.AddSaved(WorldLevelBoxOf(link.Source), WorldLevelBoxOf(link.Target), link);
+    }
+
+    return new CodeMap(externalBoxes.Prepend(systemBox).ToList(), lines.All(), Array.Empty<CodeCrumb>());
+  }
+
+  private static bool IsSystemEnd(LinkEnd end) => end.Kind is ItemKind.System or ItemKind.ExternalSystem;
+
+  private static CodeBoxKey WorldLevelBoxOf(LinkEnd end)
+  {
+    CodeOwner owner = end.Kind == ItemKind.System ? CodeOwner.ForSystem(end.Id!) : CodeOwner.ForExternalSystem(end.Id!);
+    return new CodeBoxKey(owner, null);
+  }
+
+  // Neither box expands in place: the open system opens as its own level, an external system not at all.
+  private static CodeMapBox WorldLevelBox(CodeOwner owner, string name, string kindLabel, CodeOwnership ownership)
+  {
+    CodeBoxKey key = new CodeBoxKey(owner, null);
+    return new CodeMapBox(key, name, kindLabel, null, ownership, false, false, false, Array.Empty<CodeMapBox>(), null);
   }
 
   // The system's level: a box per component, and every code link from one component's build units
@@ -588,10 +689,10 @@ public sealed class CodeMapBuilder
     }
   }
 
-  // A build unit of the component shown, holding its top groups when it's expanded.
+  // A build unit or package the level is about, holding its top groups when it's expanded.
   private CodeMapBox ViewedOwnerBox(CodeOwner owner)
   {
-    CodeMapBox box = OwnerBox(owner, CodeOwnership.Viewed, false);
+    CodeMapBox box = OwnerBox(owner, ScopeOwnershipOf(owner), false);
     shownInside.Add(box.Key);
     if (!query.Expanded.Contains(box.Key))
     {
@@ -752,12 +853,12 @@ public sealed class CodeMapBuilder
     return query.ShowsPlatformLibraries || !index.IsPlatform(owner);
   }
 
-  // Every build unit is shown on a component's level; below a build unit or a node, other build
-  // units only when they're asked for.
+  // Every build unit is shown on a component's level and in an opened region; below a build unit or a
+  // node, other build units only when they're asked for.
   private bool IsShownBuildUnit(CodeOwner owner)
   {
     CodeBoxKey? scopeBox = query.Scope.Box;
-    if (scopeBox is null || query.ShowsOtherBuildUnits)
+    if (scopeBox is null || scopeBox.Owner.IsRegion || query.ShowsOtherBuildUnits)
     {
       return true;
     }
@@ -909,7 +1010,19 @@ public sealed class CodeMapBuilder
       return ownerBox;
     }
 
-    return null;
+    CodeBoxKey? holder = HolderOf(owner);
+    return holder is not null && shownInside.Contains(holder) ? holder : null;
+  }
+
+  // The box around a whole build unit or package: its component's, or its package group's if it's in one.
+  private CodeBoxKey? HolderOf(CodeOwner owner)
+  {
+    if (owner.IsBuildUnit)
+    {
+      return ComponentBoxKey(owner.ComponentId!);
+    }
+
+    return groupsByPackageKey.TryGetValue(owner.PackageKey!, out PackageGroup? group) ? GroupBoxKey(group.Id) : null;
   }
 
   private CodeBoxKey? PlaceMissing(LinkEnd end)

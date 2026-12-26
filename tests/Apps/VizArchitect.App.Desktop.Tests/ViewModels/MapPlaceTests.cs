@@ -99,4 +99,18 @@ public class MapPlaceTests
     // Then
     Assert.Null(above);
   }
+
+  [Fact]
+  public void Above_ARegion_IsTheSystemLevelWhenTheViewIsOff()
+  {
+    // Given
+    MapPlace region = MapPlace.ForRegion(ItemId.Parse("domain"));
+
+    // When
+    MapPlace? above = region.Above();
+
+    // Then
+    Assert.Equal(MapPlace.SystemLevel, above);
+    Assert.Equal(region, MapPlace.ForCode(region.Scope!.Value));
+  }
 }

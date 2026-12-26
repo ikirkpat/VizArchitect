@@ -227,8 +227,8 @@ public sealed class PackageGroupCommands
     CliCommand command = new CliCommand(
       CommandNames.Join,
       CliText.PackageGroupsJoinCommand,
-      CliText.PackageGroupsResult,
-      ResultFields.PackageGroup,
+      CliText.PackageGroupsJoinedResult,
+      ResultFields.JoinedPackageGroup,
       CommandFailures.Change);
 
     command.Add(idArgument);
@@ -240,10 +240,18 @@ public sealed class PackageGroupCommands
       string idText = parseResult.GetRequiredValue(idArgument);
       string[] packageNames = parseResult.GetRequiredValue(namesArgument);
 
+      IReadOnlyList<DroppedPlacementOutput> dropped = Array.Empty<DroppedPlacementOutput>();
+
       return runner.Change(
         call,
-        openSystem => openSystem.MovePackagesToGroup(packageNames, ItemId.Parse(idText), null),
-        openSystem => Answer(openSystem, idText));
+        openSystem =>
+        {
+          ItemId id = ItemId.Parse(idText);
+          CodeBoxRef group = CodeBoxRef.ForOwner(CodeOwnerRef.ForPackageGroup(id));
+          dropped = MoveReports.DroppedByMove(openSystem, PackagesNamed(openSystem, packageNames), group);
+          openSystem.MovePackagesToGroup(packageNames, id, null);
+        },
+        openSystem => new JoinedPackageGroupOutput(Answer(openSystem, idText).PackageGroup, dropped));
     });
 
     return command;
@@ -274,6 +282,15 @@ public sealed class PackageGroupCommands
     });
 
     return command;
+  }
+
+  // Every version of the packages with these names, in any case, since they all join the group.
+  private static List<CodeBoxRef> PackagesNamed(IOpenSystem openSystem, string[] names)
+  {
+    return openSystem.Current.ExternalPackages
+      .Where(package => names.Contains(package.Name, StringComparer.OrdinalIgnoreCase))
+      .Select(package => CodeBoxRef.ForOwner(CodeOwnerRef.ForPackage(package.Key)))
+      .ToList();
   }
 
   private static Argument<string[]> PackageNamesArgument()

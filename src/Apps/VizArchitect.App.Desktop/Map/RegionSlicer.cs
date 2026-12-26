@@ -59,10 +59,9 @@ public static class RegionSlicer
   public static IReadOnlyList<double?> ShareAt(RegionOutline outline, IReadOnlyList<SliceNeed> order, double freeArea, int border, Point spot)
   {
     IReadOnlyList<double> areas = AreasFor(outline.Area, order, freeArea);
-    bool isBetweenLines = outline.IsSolidRectangle && border % PartsInLine == PartsInLine - 1;
-    int groupSize = isBetweenLines ? PartsInLine : 1;
-    IReadOnlyList<int> group = Enumerable.Range(border + 1 - groupSize, groupSize).ToList();
-    IReadOnlyList<int> next = Enumerable.Range(border + 1, Math.Min(groupSize, order.Count - border - 1)).ToList();
+    IReadOnlyList<int> sizedParts = PartsSizedAt(outline, order.Count, border);
+    IReadOnlyList<int> group = sizedParts.Where(index => index <= border).ToList();
+    IReadOnlyList<int> next = sizedParts.Where(index => index > border).ToList();
 
     double before = areas.Take(group[0]).Sum();
     double groupArea = group.Sum(index => areas[index]);
@@ -86,6 +85,23 @@ public static class RegionSlicer
     }
 
     return shares;
+  }
+
+  /// <summary>
+  /// The places in the order of the sub-regions that change when a border is dragged: the ones on both sides,
+  /// or both lines when it's the border between two lines of a rectangle.
+  /// </summary>
+  /// <param name="outline">The region that's cut.</param>
+  /// <param name="count">How many sub-regions it has.</param>
+  /// <param name="border">The place in the order of the sub-region that ends at the border.</param>
+  public static IReadOnlyList<int> PartsSizedAt(RegionOutline outline, int count, int border)
+  {
+    bool isBetweenLines = outline.IsSolidRectangle && border % PartsInLine == PartsInLine - 1;
+    int groupSize = isBetweenLines ? PartsInLine : 1;
+    int first = border + 1 - groupSize;
+    int end = Math.Min(count, border + 1 + groupSize);
+
+    return Enumerable.Range(first, end - first).ToList();
   }
 
   private static IReadOnlyList<RegionOutline> CutFromCenter(RegionOutline outline, IReadOnlyList<double> areas)

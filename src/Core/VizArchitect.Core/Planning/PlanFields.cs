@@ -37,6 +37,45 @@ public static class PlanFields
   /// <summary>The package group a package is in, by ID; null for none.</summary>
   public const string GroupId = "groupId";
 
+  /// <summary>The region a node is placed in, by ID; null for none.</summary>
+  public const string RegionId = "regionId";
+
+  /// <summary>A region's shape, such as <c>Circle</c>; null for a sub-region.</summary>
+  public const string Shape = "shape";
+
+  /// <summary>Whether a region has a hollow middle: <c>true</c> or <c>false</c>.</summary>
+  public const string Hollow = "hollow";
+
+  /// <summary>A region's color, as <c>#RRGGBB</c>.</summary>
+  public const string Color = "color";
+
+  /// <summary>The region in a hollow region's middle, by ID; null for none.</summary>
+  public const string Middle = "middle";
+
+  /// <summary>Which one a sub-region was to be added to its parent; null for any other region.</summary>
+  public const string SubRegionNumber = "subRegionNumber";
+
+  /// <summary>The map level a region was last changed on, as <see cref="MapLevelText"/> writes it.</summary>
+  public const string Home = "home";
+
+  /// <summary>
+  /// Starts the name of each field of a region's arrangement, <c>arrangement.&lt;part&gt;.&lt;level&gt;</c>, such as
+  /// <c>arrangement.x.system</c>.
+  /// </summary>
+  public const string ArrangementPrefix = "arrangement.";
+
+  /// <summary>Starts the name of a sub-region's place among its parent's on a level.</summary>
+  public const string PlacePrefix = ArrangementPrefix + "place.";
+
+  /// <summary>
+  /// Starts the names of the fields that are saved and shown but don't count as a change: where a sub-region
+  /// goes in the order, and where an empty region is drawn.
+  /// </summary>
+  public static readonly IReadOnlyList<string> NotChangePrefixes = new[] { PlacePrefix, Home };
+
+  /// <summary>Whether a field counts as a change to its item: see <see cref="NotChangePrefixes"/>.</summary>
+  public static bool IsChange(string field) => !NotChangePrefixes.Any(prefix => field.StartsWith(prefix, StringComparison.Ordinal));
+
   /// <summary>Starts the name of each of a code item's detail fields, such as <c>detail.parameters</c>.</summary>
   public const string DetailPrefix = "detail.";
 

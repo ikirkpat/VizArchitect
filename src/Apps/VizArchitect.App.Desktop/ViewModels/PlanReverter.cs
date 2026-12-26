@@ -81,11 +81,12 @@ public static class PlanReverter
     return null;
   }
 
-  // An entry that's only "modified" and holds others is listed for what it holds, not as a change.
+  // An entry that's only "modified" and holds others is listed for what it holds, not as a change, unless
+  // Core says it's one itself, such as a region with a new color.
   private static int CountIn(PlanChangeDto entry)
   {
     IReadOnlyList<PlanStatus> statuses = entry.Status.Statuses;
-    bool isOnlyHolding = entry.Children.Count > 0 && statuses.All(status => status is PlanStatus.Modified or PlanStatus.Unchanged);
+    bool isOnlyHolding = !entry.IsOwnChange && entry.Children.Count > 0 && statuses.All(status => status is PlanStatus.Modified or PlanStatus.Unchanged);
     bool isChange = !isOnlyHolding && statuses.Any(status => status != PlanStatus.Unchanged);
     return (isChange ? 1 : 0) + entry.Children.Sum(CountIn);
   }

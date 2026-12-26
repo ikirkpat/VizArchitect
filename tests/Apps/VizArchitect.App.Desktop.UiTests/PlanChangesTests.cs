@@ -164,6 +164,31 @@ public class PlanChangesTests
   }
 
   [AvaloniaFact]
+  public async Task RevertChange_OnARegion_PutsItBack()
+  {
+    // Given
+    (MainWindowViewModel viewModel, FakeOpenSystem openSystem) = NewShopWithApi();
+    MainWindow window = await OpenShop(viewModel);
+    PlanStatusDto modified = new PlanStatusDto(new[] { PlanStatus.Modified }, null);
+    CodeBoxDto domain = RegionBoxes.Circle("domain") with { PlanStatus = modified };
+    openSystem.ScriptCodeMap(CodeScopeRef.ForSystem(), RegionBoxes.Map(domain));
+    Settle(window, () => openSystem.OpenPlan(FakePlans.InPlansFolder(PlanId)));
+    SystemMapView mapView = window.FindControl<SystemMapView>(MainWindow.MapViewName)!;
+    MapCanvas canvas = mapView.FindControl<MapCanvas>(SystemMapView.CanvasName)!;
+    Point name = canvas.Viewport.ToScreenPoint(canvas.RegionNameSpotOf(RegionBoxes.KeyOf("domain"))!.Value.Center);
+    RightClickAt(window, canvas, name);
+    MenuItem revert = canvas.BoxMenu!.GetRealizedContainers().OfType<MenuItem>().Single(item => Equals(item.Header, MapText.RevertChange));
+
+    // When
+    Settle(window, () => revert.Command!.Execute(revert.CommandParameter));
+
+    // Then
+    PlanWrite write = Assert.Single(openSystem.PlanWrites);
+    Assert.Equal(nameof(IOpenSystem.RevertPlanItem), write.Method);
+    Assert.Equal(new object?[] { PlanItemRef.ForRegion(ItemId.Parse("domain")) }, write.Arguments);
+  }
+
+  [AvaloniaFact]
   public async Task DragTheRightEdge_WidensTheChangeList()
   {
     // Given

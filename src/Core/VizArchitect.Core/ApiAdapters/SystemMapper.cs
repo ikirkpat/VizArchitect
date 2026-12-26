@@ -72,7 +72,7 @@ public static class SystemMapper
       externalSystems,
       externalPackages,
       packageGroups,
-      RegionMapper.ToDtos(system),
+      RegionMapper.ToDtos(system, planned),
       startingGrouping,
       status,
       diffMarks,
@@ -345,6 +345,11 @@ public static class SystemMapper
     if (change is EditPackageGroupChange groupEdit)
     {
       return IdChangeOf(ItemKind.PackageGroup, groupEdit.CurrentId, groupEdit.Id);
+    }
+
+    if (change is EditRegionChange regionEdit)
+    {
+      return IdChangeOf(ItemKind.Region, regionEdit.CurrentId, regionEdit.Id);
     }
 
     return null;

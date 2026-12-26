@@ -122,6 +122,12 @@
                     StaysOpenOnClick="True"
                     IsChecked="{Binding IsShowingOtherBuildUnits, Mode=OneWay}"
                     Command="{Binding ShowOtherBuildUnitsCommand}" />
+          <MenuItem x:Name="ArchitecturalShapeViewMenuItem"
+                    Header="{x:Static text:WindowText.ArchitecturalShapeView}"
+                    ToggleType="CheckBox"
+                    StaysOpenOnClick="True"
+                    IsChecked="{Binding IsShowingRegions, Mode=OneWay}"
+                    Command="{Binding ToggleRegionsCommand}" />
           <MenuItem x:Name="DiffsMenuItem"
                     Header="{x:Static text:WindowText.Diffs}"
                     IsVisible="{Binding Session.IsPlanOpen}">

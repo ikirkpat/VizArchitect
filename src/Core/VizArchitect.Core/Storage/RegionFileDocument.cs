@@ -17,6 +17,7 @@ namespace VizArchitect.Core.Storage;
 /// <param name="Home">The map level it was last changed on; null for the system's level.</param>
 /// <param name="Nodes">The nodes placed in it.</param>
 /// <param name="Arrangements">How it was arranged by hand, by map level.</param>
+/// <param name="Integrations">The connections that start at it.</param>
 public sealed record RegionFileDocument(
   string Id,
   string Name,
@@ -29,4 +30,5 @@ public sealed record RegionFileDocument(
   int? SubRegionNumber,
   MapLevelKeyFileDocument? Home,
   IReadOnlyList<PlacedNodeFileDocument>? Nodes = null,
-  IReadOnlyList<RegionArrangementFileDocument>? Arrangements = null);
+  IReadOnlyList<RegionArrangementFileDocument>? Arrangements = null,
+  IReadOnlyList<RegionLinkFileDocument>? Integrations = null);

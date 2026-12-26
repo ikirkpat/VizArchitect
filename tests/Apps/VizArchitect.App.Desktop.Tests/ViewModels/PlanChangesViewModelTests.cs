@@ -460,6 +460,63 @@ public class PlanChangesViewModelTests
     Assert.Single(changes.Comments.Rows);
   }
 
+  [Theory]
+  [InlineData(false)]
+  [InlineData(true)]
+  public void PickingARegionChange_TurnsTheViewOnAndGoesToIt(bool isOnTheWorldLevel)
+  {
+    // Given
+    CodeScopeRef scope = isOnTheWorldLevel ? CodeScopeRef.ForWorld() : CodeScopeRef.ForSystem();
+    ItemId domainId = ItemId.Parse("domain");
+    CodeBoxRef domain = CodeBoxRef.ForOwner(CodeOwnerRef.ForRegion(domainId));
+    PlanStatusDto isNew = new PlanStatusDto(new[] { PlanStatus.New }, null);
+    FakeOpenSystem openSystem = SystemWithPlanOpen();
+    openSystem.ScriptCodeMap(scope, RegionBoxes.Map(RegionBoxes.Circle("domain")));
+    openSystem.PlanChanges = new[]
+    {
+      new PlanChangeDto(PlanItemRef.ForRegion(domainId), "Domain", "«region»", isNew, null, scope, domain, Array.Empty<PlanChangeDto>()),
+    };
+    SystemMapViewModel map = NewMap(openSystem);
+    map.IsShowingRegions = false;
+
+    // When
+    map.PlanChanges.Items[0].JumpCommand.Execute(null);
+
+    // Then
+    Assert.True(map.IsShowingRegions);
+    Assert.Equal(scope, map.Level.ScopeRef);
+    Assert.Equal(RegionBoxes.KeyOf("domain"), map.Level.Selection.SingleBox?.Key);
+  }
+
+  [Fact]
+  public void PickingANodeTakenOutOfItsRegion_GoesToTheNode()
+  {
+    // Given
+    CodeBoxRef orders = CodeBoxRef.ForOwner(CodeOwnerRef.ForComponent(OrdersId));
+    PlanStatusDto moved = new PlanStatusDto(new[] { PlanStatus.Moved }, null);
+    FakeOpenSystem openSystem = SystemWithPlanOpen();
+    openSystem.AddComponent(OrdersId, "Orders", null);
+    openSystem.PlanChanges = new[]
+    {
+      new PlanChangeDto(PlanItemRef.ForRegionPlacement(orders), "Orders", "«component»", moved, "taken out of Domain", null, orders, Array.Empty<PlanChangeDto>()),
+    };
+    SystemMapViewModel map = NewMap(openSystem);
+
+    // When
+    map.PlanChanges.Items[0].JumpCommand.Execute(null);
+
+    // Then
+    Assert.Equal(OrdersId.Value, map.Level.Selection.SingleBox?.Key);
+  }
+
+  private static SystemMapViewModel NewMap(FakeOpenSystem openSystem)
+  {
+    SystemMapViewModel map = new SystemMapViewModel(openSystem, new ScriptedDialogService(), NoCodeEditor.Open, new InlineBackgroundRunner());
+    map.PlanChanges.ViewMode = ChangeListViewMode.Structured;
+    map.PlanChanges.Reload();
+    return map;
+  }
+
   /// <summary>Makes a change list over the given system that answers no dialogs, in Structured mode.</summary>
   internal static PlanChangesViewModel NewChanges(FakeOpenSystem openSystem)
   {
